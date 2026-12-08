@@ -1,0 +1,98 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='Header/Header.css') }}" />
+
+
+<script>
+  (function () {
+    const savedTheme = localStorage.getItem('macmapper-theme');
+    const theme = savedTheme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+  })();
+</script>
+
+<header class="mm-header">
+  <div class="mm-header-container">
+    <div class="mm-navbar">
+      {% include 'Header/BrandLogo/BrandLogo.html' %}
+
+      <nav class="mm-menu" aria-label="Main Navigation">
+        <a href="/home" class="mm-menu-link {% if request.path in ('/', '/home') %}active{% endif %}">Home</a>
+        <a href="/workspace" class="mm-menu-link {% if request.path == '/workspace' %}active{% endif %}">Workspace</a>
+        <a href="/olt-setup" class="mm-menu-link {% if request.path == '/olt-setup' %}active{% endif %}">OLT Setup</a>
+        <a href="/cli-reference" class="mm-menu-link {% if request.path == '/cli-reference' %}active{% endif %}">CLI Reference</a>
+        <a href="/python-flask" class="mm-menu-link {% if request.path == '/python-flask' %}active{% endif %}">Python Flask</a>
+        <a href="/about" class="mm-menu-link {% if request.path == '/about' %}active{% endif %}">About</a>
+      </nav>
+
+      <div class="mm-header-actions">
+        <button type="button" class="mm-theme-toggle" onclick="toggleMacMapperTheme()" aria-label="Switch to dark mode" title="Switch theme">
+          <span class="mm-theme-icon" aria-hidden="true"></span>
+        </button>
+        {% if header_action == 'download_script' %}
+        <button type="button" class="mm-cta-btn" onclick="downloadScriptFile()">⬇ Download Script</button>
+        {% elif header_action == 'download_guide' %}
+        <button type="button" class="mm-cta-btn" onclick="downloadFullGuide()">⬇ Download Script</button>
+        {% else %}
+        <a href="/workspace" class="mm-cta-btn">Open Workspace</a>
+        {% endif %}
+        {% include 'Header/VisitorInfo/VisitorInfo.html' %}
+      </div>
+
+      <button type="button" class="mm-mobile-toggle" onclick="toggleMacMapperMenu()" aria-label="Toggle Menu">
+        ☰ Menu
+      </button>
+    </div>
+  </div>
+
+  <nav id="mmMobileMenu" class="mm-mobile-menu" aria-label="Mobile Navigation">
+    <button type="button" class="mm-mobile-theme" onclick="toggleMacMapperTheme()">
+      <span class="mm-theme-icon" aria-hidden="true"></span>
+      <span class="mm-mobile-theme-label">Toggle theme</span>
+    </button>
+    {% if header_action == 'download_script' %}
+    <button type="button" class="mm-mobile-action" onclick="downloadScriptFile()">⬇ Download Script</button>
+    {% elif header_action == 'download_guide' %}
+    <button type="button" class="mm-mobile-action" onclick="downloadFullGuide()">⬇ Download Script</button>
+    {% else %}
+    <a href="/workspace" class="mm-mobile-action">Open Workspace</a>
+    {% endif %}
+    <a href="/home" class="{% if request.path in ('/', '/home') %}active{% endif %}">Home</a>
+    <a href="/workspace" class="{% if request.path == '/workspace' %}active{% endif %}">Workspace</a>
+    <a href="/olt-setup" class="{% if request.path == '/olt-setup' %}active{% endif %}">OLT Setup</a>
+    <a href="/cli-reference" class="{% if request.path == '/cli-reference' %}active{% endif %}">CLI Reference</a>
+    <a href="/python-flask" class="{% if request.path == '/python-flask' %}active{% endif %}">Python Flask</a>
+    <a href="/about" class="{% if request.path == '/about' %}active{% endif %}">About</a>
+  </nav>
+</header>
+
+<script>
+  function toggleMacMapperMenu() {
+    const menu = document.getElementById('mmMobileMenu');
+    if (menu) {
+      menu.classList.toggle('open');
+    }
+  }
+
+  function toggleMacMapperTheme() {
+    const root = document.documentElement;
+    const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = nextTheme;
+    localStorage.setItem('macmapper-theme', nextTheme);
+    updateMacMapperThemeIcon();
+  }
+
+  function updateMacMapperThemeIcon() {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    document.querySelectorAll('.mm-theme-icon').forEach((icon) => {
+      icon.textContent = isDark ? '☀' : '☾';
+    });
+    document.querySelectorAll('.mm-theme-toggle').forEach((button) => {
+      button.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      button.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+    });
+    document.querySelectorAll('.mm-mobile-theme-label').forEach((label) => {
+      label.textContent = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+    });
+  }
+
+  updateMacMapperThemeIcon();
+</script>

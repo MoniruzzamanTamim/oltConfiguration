@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='olt-solution.png') }}" />
+  <title>MacMapper — OLT Setup & Provisioning Guide</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='OltSetup/OltSetup.css') }}" />
+</head>
+<body class="olt-body">
+
+  {% set header_action = 'download_guide' %}
+  {% include 'Header/Header.html' %}
+
+  <main class="olt-container olt-layout">
+    <aside class="olt-sidebar-left">
+      <div>
+        <div class="olt-side-heading">OLT Vendors</div>
+        <button type="button" class="olt-vendor-btn active" data-vendor="Huawei" onclick="selectVendor('Huawei', this)">
+          <span>Huawei</span>
+          <span class="olt-vendor-tag">MA5800/5683</span>
+        </button>
+        <button type="button" class="olt-vendor-btn" data-vendor="BDCOM" onclick="selectVendor('BDCOM', this)">
+          <span>BDCOM</span>
+          <span class="olt-vendor-tag">EPON/GPON</span>
+        </button>
+        <button type="button" class="olt-vendor-btn" data-vendor="VSOL" onclick="selectVendor('VSOL', this)">
+          <span>VSOL</span>
+          <span class="olt-vendor-tag">EPON/GPON</span>
+        </button>
+        <button type="button" class="olt-vendor-btn" data-vendor="C-Data" onclick="selectVendor('C-Data', this)">
+          <span>C-Data</span>
+          <span class="olt-vendor-tag">EPON/GPON</span>
+        </button>
+        <button type="button" class="olt-vendor-btn" data-vendor="ZTE" onclick="selectVendor('ZTE', this)">
+          <span>ZTE</span>
+          <span class="olt-vendor-tag">C300/320</span>
+        </button>
+      </div>
+
+      <div>
+        <div class="olt-side-heading muted">Documentation Sections</div>
+        <button type="button" class="olt-sec-btn active" data-sec="all" onclick="selectSection('all', this)">
+          <span>All Steps</span>
+          <span>10</span>
+        </button>
+        <button type="button" class="olt-sec-btn" data-sec="sys" onclick="selectSection('sys', this)">
+          <span>System & Uplink</span>
+          <span>3</span>
+        </button>
+        <button type="button" class="olt-sec-btn" data-sec="onu" onclick="selectSection('onu', this)">
+          <span>ONU & Profiles</span>
+          <span>2</span>
+        </button>
+        <button type="button" class="olt-sec-btn" data-sec="sec" onclick="selectSection('sec', this)">
+          <span>Security, QoS & SNMP</span>
+          <span>3</span>
+        </button>
+        <button type="button" class="olt-sec-btn" data-sec="ddm" onclick="selectSection('ddm', this)">
+          <span>DDM, Reset & MACs</span>
+          <span>2</span>
+        </button>
+      </div>
+
+      <div class="olt-vars-card">
+        <div class="olt-vars-title">🎛 Live CLI Variables</div>
+        <div class="olt-vars-grid">
+          <label class="olt-var-field">
+            <span class="olt-var-label">Mgmt VLAN</span>
+            <input type="text" id="varMgmtVlan" class="olt-var-input" value="1000" oninput="renderSteps()" />
+          </label>
+          <label class="olt-var-field">
+            <span class="olt-var-label">Service VLAN</span>
+            <input type="text" id="varSvcVlan" class="olt-var-input" value="885" oninput="renderSteps()" />
+          </label>
+          <label class="olt-var-field">
+            <span class="olt-var-label">Uplink Port</span>
+            <input type="text" id="varUplink" class="olt-var-input" value="0/8/0" oninput="renderSteps()" />
+          </label>
+          <label class="olt-var-field">
+            <span class="olt-var-label">PON Port</span>
+            <input type="text" id="varPon" class="olt-var-input" value="0/1" oninput="renderSteps()" />
+          </label>
+          <label class="olt-var-field full">
+            <span class="olt-var-label">ONU / ONT ID</span>
+            <input type="text" id="varOnuId" class="olt-var-input" value="1" oninput="renderSteps()" />
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <div>
+      <div id="vendorTabsBar" class="olt-mode-bar">
+        <button type="button" class="olt-mode-btn active" data-mode="only-configure" onclick="selectVendorTab('only-configure', this)">Only Configure</button>
+        <button type="button" class="olt-mode-btn" data-mode="details-configure" onclick="selectVendorTab('details-configure', this)">Details Configure</button>
+      </div>
+      <section id="stepsContainer"></section>
+    </div>
+
+    <aside class="olt-toc-right">
+      <div class="olt-side-heading muted">On This Page</div>
+      <div id="tocList"></div>
+    </aside>
+  </main>
+
+  <script>
+    const STEPS_META = [
+      { id: 'step-01', num: '01', sec: 'sys', tag: 'ACCESS & BOARD SETUP', title: 'Access OLT (meth0 / SSH), Board Add & Hostname', desc: 'Connect meth0 (default 10.11.104.2/24, root / admin or admin123), check & add boards, set sysname and admin user.', short: '01 Access OLT, Board Add, Hostname & User' },
+      { id: 'step-02', num: '02', sec: 'sys', tag: 'VLAN & UPLINK', title: 'Service VLANs, Uplink Trunk & Management VLAN IP', desc: 'Create service VLANs, tag uplink ports, and configure In-band (vlanif) or Out-of-band (meth 0) management IP & default route.', short: '02 Service VLANs, Uplink Trunk & Mgmt IP' },
+      { id: 'step-03', num: '03', sec: 'sys', tag: 'TIME, NTP & SECURITY', title: 'Timezone (GMT+06:00), NTP Server & SSH/Telnet Access', desc: 'Set Bangladesh timezone, sync with NTP server, and enable SSH / Telnet management access.', short: '03 Timezone, NTP Server & SSH/Telnet' },
+      { id: 'step-04', num: '04', sec: 'onu', tag: 'AUTO-FIND & PROFILES', title: 'Enable Auto-Find, DBA, Service & Line Profiles (EPON / GPON)', desc: 'Enable ont-auto-find on PON ports and configure DBA, Service, and Line profiles for MA5800-X7 and MA5683T.', short: '04 Auto-Find, DBA, Service & Line Profiles' },
+      { id: 'step-05', num: '05', sec: 'onu', tag: 'ONU AUTH & SERVICE-PORT', title: 'Register ONU (EPON MAC-Auth / GPON SN) & Service-Port', desc: 'Discover autofind ONUs, register ONU with profile IDs and description, and bind service-port to VLAN.', short: '05 Register ONU & Service-Port Binding' },
+      { id: 'step-06', num: '06', sec: 'sec', tag: 'GEM PORT (3RD-PARTY ONU)', title: 'GEM Port Configuration for Non-Huawei ONUs & Multi-Service', desc: 'Use GEM port & gem mapping for third-party ONUs (VSOL, C-Data, BDCOM, ZTE, Netis), multi-service, and QoS.', short: '06 GEM Port for 3rd-Party ONU & Multi-Service' },
+      { id: 'step-07', num: '07', sec: 'sec', tag: 'QOS & LINE/SRV PROFILES', title: 'GPON Line & Service Profile Tuning (MA5800-X7 & MA5683T)', desc: 'Configure native-vlan unconcern, mapping-mode port, ring-check, and TR-069 / DBA profile settings.', short: '07 GPON Line & Service Profile Tuning' },
+      { id: 'step-08', num: '08', sec: 'sec', tag: 'SNMP & NMS TRAPS', title: 'SNMP v2c Community, Sys-Info & NMS Trap Hosts (The Dude / Cacti)', desc: 'Configure SNMP read/write community, contact/location, MIB view, and trap targets for NMS monitoring.', short: '08 SNMP v2c & NMS Trap Hosts' },
+      { id: 'step-09', num: '09', sec: 'ddm', tag: 'DDM & MAC DIAGNOSTICS', title: 'Optical Power (DDM), ONU State, Uplink Link & MAC Table', desc: 'Inspect ONU optical RX/TX power, online info, uplink port state, and learned MAC addresses by VLAN.', short: '09 Optical Power (DDM), ONU & MAC Table' },
+      { id: 'step-10', num: '10', sec: 'ddm', tag: 'MAINTENANCE & SAVE', title: 'Display Board, Troubleshooting & Save Configuration', desc: 'Verify board status (Active/Standby control boards, service & power boards) and persist changes with save.', short: '10 Display Board, Diagnostics & Save' }
+    ];
+
+    const VERBATIM_ACCESS_OLT = `ACCESS OLT:
+
+নেটওয়ার্ক বা IP দিয়ে Telnet / SSH এর মাধ্যমে অ্যাক্সেস 
+ফ্যাক্টরি ডিফল্ট অবস্থায় OLT-এর নিজস্ব ম্যানেজমেন্ট ইথারনেট পোর্ট (meth0 বা ETH) থাকে।
+ফিজিক্যাল কানেকশন:
+আপনার ল্যাপটপ থেকে একটি নেটওয়ার্ক ক্যাবল (Patch Cord) সরাসরি OLT-এর ম্যানেজমেন্ট পোর্ট ETH (meth0) এ যুক্ত করুন। [1]
+ল্যাপটপের IP সেট করুন:
+Huawei OLT-এর ফ্যাক্টরি ডিফল্ট IP হলো: 10.11.104.2 (সাবনেট মাস্ক: 255.255.255.0)।
+তাই আপনার ল্যাপটপের Ethernet প্রোপার্টিজ থেকে একই সাবনেটের একটি আইপি দিন, যেমন:
+IP Address: 10.11.104.1
+Subnet Mask: 255.255.255.0 
+পিং চেক ও টেলনেট/এসএসএইচ:
+কমান্ড প্রম্পট (CMD) ওপেন করে পিং করে দেখুন পায় কিনা: ping 10.11.104.2
+CONNECT OLT 
+PuTTY ওপেন করে Telnet সিলেক্ট করুন এবং Host Name-এ 10.11.104.2 দিয়ে Port 23 এ কানেক্ট করুন।
+অথবা সরাসরি টার্মিনাল/পু্টি দিয়ে SSH করুন: ssh root@10.11.104.2
+ইউজারনেম ও পাসওয়ার্ড চান্স পেলে দিন:
+Username: root
+Password: admin অথবা admin123`;
+
+    const VERBATIM_COMMON_CONFIG = `Common configuration 
+
+# ১. বর্তমানে যুক্ত বোর্ডে কী অবস্থায় আছে তা দেখা
+MA5800-X7#display board 0
+  -------------------------------------------------------------------------
+বোর্ডসমূহের বিস্তারিত বিবরণ
+ -------------------------------------------------------------------------
+বোর্ড চেক (display board 0): কমান্ডটি দিয়ে OLT-এর ফ্রেম -1 এ থাকা বোর্ডগুলোর স্ট্যাটাস দেখা হয়। এতে দেখা যায় স্লট 2-এ H901GPLF বোর্ডটি Auto_find স্ট্যাটাসে রয়েছে।
+
+# ২. অটো ফাইন্ড হওয়া নির্দিষ্ট স্লট ও বোর্ডের মডেল ব্যবহার করে বোর্ড অ্যাড করা
+MA5800-X7# board add 0/1  H901GPLF 
+যে বোর্ড গুলো অটো ফাইন্ড করে পাবো সেগুলা কে সিস্টেম আর সাথে এড করতে হবে, 
+যে কয়টা এড করবো সেগুলো এক এক করে এড করতে হবে এক এক করে । 
+
+বোর্ড অ্যাড (board add 0/1 H901GPLF ): স্লট নম্বর (0/1) এবং পাওয়া বোর্ডের মডেল নাম (H901GPLF ) উল্লেখ করে বোর্ডটি সিস্টেমে রেজিস্টার বা যুক্ত করা হয়।
+স্ট্যাটাস ভেরিফিকেশন (display board 0): বোর্ড যুক্ত করার পর পুনরায় কমান্ডটি দিলে বোর্ডের স্ট্যাটাস Auto_find থেকে পরিবর্তন হয়ে Normal দেখাবে, যা নির্দেশ করে সার্ভিস বোর্ডটি সফলভাবে সচল হয়েছে।
+
+
+# ৩. বোর্ড সঠিকভাবে অ্যাড হয়েছে কিনা তা কনফার্ম/চেক করা
+MA5800-X7# display board 0
+  -------------------------------------------------------------------------
+  SlotID  BoardName  Status          SubType0 SubType1    Online/Offline
+  -------------------------------------------------------------------------
+  0
+  1       H901GPLF   Normal
+  2       H901GPLF   Normal
+  3
+  4
+  5
+  6
+  7
+  8       H901MPLA   Active_normal   CKUB
+  9       H901MPLA   Standby_normal  CKUB
+  10      H901PILA   Normal
+  11      H901PILA   Normal
+  -------------------------------------------------------------------------
+বোর্ডসমূহের বিস্তারিত বিবরণ
+ -------------------------------------------------------------------------
+স্লট ১ এবং ২ (H901GPLF - Service Board):
+ফাংশন: এটি ১৬-পোর্টের GPON সার্ভিস/লাইন বোর্ড।
+স্ট্যাটাস (Normal): উভয় স্লটের বোর্ড সঠিকভাবে কাজ করছে এবং সক্রিয় রয়েছে। এগুলো ব্যবহার করে গ্রাহকদের ONT/ONU সংযোগ দেওয়া হয়।
+স্লট ৮ এবং ৯ (H901MPLA - Control Board):
+ফাংশন: এটি OLT-এর মূল প্রসেসর ও সুইচিং ইউনিট (Control & Management Board)।
+স্ট্যাটাস:
+স্লট ৮ (Active_normal): এটি বর্তমানে প্রাইমারি/মাস্টার কন্ট্রোল বোর্ড হিসেবে OLT-কে প্রসেস ও পরিচালনা করছে।
+স্লট ৯ (Standby_normal): এটি ব্যাকআপ/স্ট্যান্ডবাই মোডে আছে। স্লট ৮ ব্যর্থ বা ডাউন হলে এটি স্বয়ংক্রিয়ভাবে নিয়ন্ত্রণ নেবে (Redundancy)।
+SubType (CKUB): এতে সাব-বোর্ড হিসেবে ক্লক/টাইমিং মডিউল সংযুক্ত রয়েছে।
+স্লট ১০ এবং ১১ (H901PILA - Power Board):
+ফাংশন: এগুলো OLT-এর পাওয়ার সাপ্লাই মডিউল (DC Power Input Board)।
+স্ট্যাটাস (Normal): দুটি বোর্ডই সঠিকভাবে ডুয়াল-পাওয়ার ব্যাকআপ হিসেবে OLT-কে পাওয়ার সরবরাহ করছে।
+খালি স্লটসমূহ (Slot 0, 3, 4, 5, 6, 7):
+এই স্লটগুলোতে বর্তমানে কোনো বোর্ড বসানো নেই। ভবিষ্যতে বাড়তি GPON বা XGS-PON সার্ভিস বোর্ড যুক্ত করার জন্য এগুলো ব্যবহার করা যাবে।
+
+
+
+#৪. ভিল্যান ও আপলিঙ্ক কনফিগারেশন (VLAN & Uplink)
+⇒ একসাথে সবগুলো ভিল্যান তৈরি করা (৮০৯-৮১২ এবং ৮৪১-৮৪৮, ৮৮৫-৮৮৮):
+SONIRAKHRA-HUAWEI-OLT(config)# vlan 809 to 812 smart
+SONIRAKHRA-HUAWEI-OLT(config)# vlan 841 to 848 smart
+SONIRAKHRA-HUAWEI-OLT(config)# vlan 885 to 888 smart
+(স্ক্রিনে Are you sure to add VLANs? (y/n) আসলে y চেপে এন্টার দিবেন)
+
+⇒ ৮ নম্বর স্লটের ১০জি আপলিঙ্ক পোর্টে (0/8/0 এবং 0/8/1) ভিল্যানগুলো ট্যাগ করা:
+
+SONIRAKHRA-HUAWEI-OLT(config)# port vlan 809 to 812 0/8 0
+SONIRAKHRA-HUAWEI-OLT(config)# port vlan 841 to 848 0/8 0
+SONIRAKHRA-HUAWEI-OLT(config)# port vlan 885 to 888 0/8 0
+
+
+#৫. Management VLAN ও IP Address
+উদাহরণ হিসেবে একটি Management Network নিচ্ছি।
+Management IP Plan
+বিষয়
+Configuration
+Management VLAN
+1000
+OLT IP
+10.160.100.2
+Subnet Mask
+255.255.255.0
+Gateway
+10.160.100.1
+NMS Server
+10.160.100.10
+Uplink Port
+0/8/0
+
+Configuration:
+vlan 1000
+
+interface vlanif 1000
+ip address 10.160.100.2 255.255.255.0
+quit
+Uplink Port-এ Management VLAN যুক্ত করুন:
+port vlan 1000 0/8 0
+সতর্কতা: 0/8/0 হলো উদাহরণস্বরূপ uplink interface। আপনার প্রকৃত uplink port অনুযায়ী slot ও port ব্যবহার করবেন।
+অন্যদিকে, Out-of-band Management ব্যবহার করলে Management Ethernet Interface meth 0-তে IP দিতে পারেন:
+interface meth 0
+ip address 10.160.100.2 255.255.255.0
+quit
+দুই পদ্ধতি এক নয়। আপনার ব্যবহৃত Management Network অনুযায়ী একটি নির্বাচন করবেন।
+⇒  Default Route
+Management Gateway-এর দিকে Default Route:
+ip route-static 0.0.0.0 0.0.0.0 10.160.100.1
+আগে থেকে Default Route থাকলে যাচাই করুন:
+display ip routing-table
+Connectivity Test:
+ping 10.160.100.1
+ping 10.160.100.10
+
+
+
+
+
+
+#৬. ওএলটি প্রাথমিক সেটআপ ও সিকিউরিটি (Basic & Security)
+1) হোস্টনেম পরিবর্তন (Hostname Change):
+huawei> enable
+huawei# config
+huawei(config)# sysname SONIRAKHRA-HUAWEI-OLT
+
+2) নতুন এডমিন ইউজার তৈরি (Full Admin Access):
+SONIRAKHRA-HUAWEI-OLT(config)# terminal user name xpress-noc password [আপনার_পাসওয়ার্ড] root 
+
+OR +++ নতুন Administrator তৈরি:
+SONIRAKHRA-HUAWEI-OLT(config)#terminal user name
+
+এরপর CLI-তে একে একে ইনপুট দিন:
+
+SONIRAKHRA-HUAWEI-OLT(config)#User Name: xpress-noc
+SONIRAKHRA-HUAWEI-OLT(config)#User Password: [STRONG_PASSWORD]
+SONIRAKHRA-HUAWEI-OLT(config)#Confirm Password: [STRONG_PASSWORD]
+SONIRAKHRA-HUAWEI-OLT(config)#User profile name: root
+SONIRAKHRA-HUAWEI-OLT(config)#User's Level: 3
+SONIRAKHRA-HUAWEI-OLT(config)#Permitted Reenter Number: 4
+SONIRAKHRA-HUAWEI-OLT(config)#User's Appended Info: X-Press NOC Admin
+শেষে n দিয়ে আরেকটি ইউজার তৈরির প্রক্রিয়া বন্ধ করুন।
+এখানে Level 3 = Administrator। root হলো User Profile, আর xpress-noc হলো আপনার নতুন Username।
+Root password পরিবর্তন:
+SONIRAKHRA-HUAWEI-OLT(config)#terminal user password
+
+৪. TELNET Configuration
+Remote Management-এর জন্য SSH ব্যবহার করুন।
+SONIRAKHRA-HUAWEI-OLT(config)#sysman service telnet enable
+Check telnet Ststatus:sysman service telnet enable
+
+৪. SSH Configuration
+Remote Management-এর জন্য SSH ব্যবহার করুন।
+SONIRAKHRA-HUAWEI-OLT(config)#sysman service ssh enable
+SONIRAKHRA-HUAWEI-OLT(config)#ssh user "xpress-noc" authentication-type password
+৫. SNMP Configuration
+NMS Monitoring-এর জন্য SNMP প্রপ্রয়োজন,ন LibreNMS, Zabbix, Cacti ইত্যাদি।
+SONIRAKHRA-HUAWEI-OLT(config)#snmp-agent
+SONIRAKHRA-HUAWEI-OLT(config)#snmp-agent sys-info version v2c
+SONIRAKHRA-HUAWEI-OLT(config)#snmp-agent community read xpress.secret
+SONIRAKHRA-HUAWEI-OLT(config)#snmp-agent sys-info contact X-Press-NOC
+SONIRAKHRA-HUAWEI-OLT(config)#snmp-agent sys-info location SONIRAKHRA-POP
+
+
+MODINA-MARKET-OLT#display current-configuration | include snmp
+  It will take a long time if the content you search is too much or the string  you input is too long, you can press CTRL_C to break
+ snmp-agent local-engineid 000007DB03E468A39782F22C
+ snmp-agent community read ********************************************************************
+ snmp-agent community write ********************************************************************
+ snmp-agent sys-info contact care@xpress.ltd
+ snmp-agent sys-info location Modina-Market-POP
+ snmp-agent target-host trap-hostname dude address 103.43.151.33 udp-port 162
+trap-paramsname NMS
+ snmp-agent target-host trap-hostname cacti address 103.43.148.70 udp-port 162  trap-paramsname NMS
+ snmp-agent mib-view allview include internet
+ snmp-agent trap enable standard
+ snmp-agent trap-format standard
+
+
+
+
+৬. Time Zone ও NTP Configuration
+বাংলাদেশের Time Zone:
+SONIRAKHRA-HUAWEI-OLT(config)#timezone GMT+ 06:00
+বর্তমান সময় দেখুন:
+SONIRAKHRA-HUAWEI-OLT(config)#display time
+SONIRAKHRA-HUAWEI-OLT(config)#display timezone
+NTP Server Configure:
+SONIRAKHRA-HUAWEI-OLT(config)#ntp-service unicast-server 10.160.100.10 source-interface vlanif 1000
+এখানে 10.160.100.10-এ NTP Server চালু থাকতে হবে।
+যাচাই:
+SONIRAKHRA-HUAWEI-OLT(config)#display ntp-service status
+
+
+
+
+
+
+
+
+#7. ENABLE aUTO cONFIGURE
+নতুন কোনো ONT বা ONU পোর্টে কানেক্ট করার পর OLT যেন তা স্বয়ংক্রিয়ভাবে ডিটেক্ট (Auto discover) করতে পারে, সেজন্য সার্ভিস বোর্ডের পোর্টে Auto-find এনাবল করতে হয়।
+কনফিগারেশন কমান্ডসমূহ
+# ১. গ্লোবাল কনফিগারেশন মোডে থাকা অবস্থায় GPON ইন্টারফেসে প্রবেশ করা (যেমন: Frame 0, Slot 2)
+interface gpon 0/2
+
+# ২. নির্দিষ্ট পোর্টে Auto-find চালু করা (যেমন: Port 0)
+port 0 ont-auto-find enable
+
+# অথবা, সকল পোর্টে একবারে Auto-find চালু করা (Port 0 থেকে 15 পর্যন্ত)
+port all ont-auto-find enable
+ধাপগুলোর বিস্তারিত বিবরণ
+ইন্টারফেসে প্রবেশ (interface gpon 0/2): কমান্ডটির মাধ্যমে আপনি যে সার্ভিস কার্ড বা বোর্ডের পোর্টগুলোতে কাজ করতে চান (যেমন: Slot 2-এর GPON বোর্ড), সেই ইন্টারফেসের মধ্যে প্রবেশ করছেন।
+Auto-find চালু করা (port 0 ont-auto-find enable): সার্ভিস বোর্ডের নির্দিষ্ট PON পোর্টে (যেমন: Port 0) আন-রেজিস্টার্ড ONT ডিটেকশন চালু করা হয়।
+ফলাফল: এই কমান্ডটি দেওয়ার পর ওই PON পোর্টে কোনো নতুন ONU/ONT কানেক্ট করলে OLT তা সরাসরি অটো-ডিসকভার করবে। এরপর display ont autofind 0 কমান্ড ব্যবহার করে অনলাইনে আসা ONT-এর Serial Number (SN) ও Mac address দেখা যাবে এবং রেজিস্টার করা যাবে।`;
+
+    const VERBATIM_EPON_OLT = `EPON 
+
+
+#১. ওয়ান-টাইম EPON প্রোফাইল সেটিংস (Profile Setup)
+
+⇒ EPON DBA Profile 20 (ব্যান্ডউইথ লক ছাড়া ফুল স্পিড দিতে Type-4 DBA ব্যব্যবহার)
+
+SONIRAKHRA-HUAWEI-OLT(config)# dba-profile add profile-id 20 profile-name UNLIMITED type4 max 1024000
+
+⇒ EPON Line Profile 13 
+SONIRAKHRA-HUAWEI-OLT(config)# ont-lineprofile epon profile-id 13 profile-name EPON_LINE_13
+SONIRAKHRA-HUAWEI-OLT(config-epon-lineprofile-13)# llid dba-profile-id 20
+SONIRAKHRA-HUAWEI-OLT(config-epon-lineprofile-13)# commit
+SONIRASONIRAKHRA-HUAWEI-OLT(config-epon-lineprofile-13) 
+
+⇒ EPON Service Profile 13 (ল্যান পোর্ট আইডি এরর এড়াতে পোর্ট ক্যাপাসিটি ফিক্সড করা হয়েছে):
+SONIRAKHRA-HUAWEI-OLT(config)# ont-srvprofile epon profile-id 13 profile-name EPON_SRV_13
+SONIRAKHRA-HUAWEI-OLT(config-epon-srvprofile-13)# ont-port eth 1
+SONIRAKHRA-HUAWEI-OLT(config-epon-srvprofile-13)# commit
+SONIRAKHRSONIRAKHRA-HUAWEI-OLT(config-epon-srvprofile-13) 
+২. নতুন ONU রেজিস্টার এবং ইউজার সচল করার ফাইনাল কমান্ড (Daily Task)
+ভবিষ্যতে প্রতিবার নতুন গ্রাহক আপ করার সময় শুধুমাত্র এই ধাপের কমান্ডগুলো দিলেই হবে:
+⇒ ধাপ ১: নতুন ওএনইউ-এর ম্যাক ও পোর্ট খুঁজে বের করা:
+SONIRAKHRA-HUAWEI-OLT# display ont autofind all
+
+⇒ ধাপ ২: ০/০ পোর্টে ওএনইউ রেজিস্টার করা (এখানে ONT ID '1' এবং MAC '601C-D301-789D' দিয়ে):
+SONIRAKHRA-HUAWEI-OLT(config)# interface epon 0/0
+SONIRAKHRA-HUAWEI-OLT(config-if-epon-0/0)# port 0 ont-auto-find enable
+SONIRAKHRA-HUAWEI-OLT(config-if-epon-0/0)# ont add 0 1 mac-auth 601C-D301-789D oam ont-lineprofile-id 13 ont-srvprofile-id 13 desc "nur"
+SONIRAKHRA-HUAWEI-OLT(config-if-epon-0/0)# quit
+
+⇒ ধাপ ৩: VLAN 885 এর ডাটা পাসের জন্য সার্ভিস পোর্ট তৈরি করা (রাউটারে ভিল্যান ছাড়া ডায়াল করতে default মোড):
+SONIRAKHRA-HUAWEI-OLT(config)# service-port  vlan 885 epon 0/0/0 ont 1 eth 1 multi-service user-vlan untagged tag-transform default
+৩. দরকারি মনিটরিং ও ট্রাবলশুটিং কমান্ড (Useful Commands)
+⇒ ওএনইউ অনলাইন স্ট্যাটাস দেখতে:
+SONIRAKHRA-HUAWEI-OLT# display ont info 0/0 1 all
+
+⇒ ওএনইউ-এর লাইভ অপটিক্যাল পাওয়ার (Signal) দেখতে:
+
+SONIRAKHRA-HUAWEI-OLT# display ont optical-info 0/0 1
+
+⇒ ৮ নম্বর স্লটের আপলিঙ্ক পোর্টের ফিজিক্যাল লিংক দেখতে: [১]
+
+SONIRAKHRA-HUAWEI-OLT(config)# interface giu 0/8
+SONIRAKHRA-HUAWEI-OLT(config-if-giu-0/8)# display port state all
+
+⇒ VLAN 885 এর আন্ডারে লাইভ গ্রাহকের ম্যাক অ্যাড্রেস দেখতে:
+
+SONIRAKHRA-HUAWEI-OLT# display mac-address vlan 885
+
+⇒ ওএলটি রিবুট হলেও যেন সেটিংস মুছে না যায়, সেজন্য সবশেষে অবশ্যই এই কমান্ডটি দিন:
+SONIRAKHRA-HUAWEI-OLT(config)# save`;
+
+    const VERBATIM_GPON_OLT = `GPON
+
+
+১. ওয়ান-টাইম GPON প্রোফাইল সেটিংস (Profile Setup)
+
+ধাপ ১: DBA Profile তৈরি করা (ব্যান্ডউইথ কন্ট্রোল)
+গ্রাহকের সর্বোচ্চ ১ জিবিপিএস (1 Gbps) ব্যান্ডউইথ সাপোর্ট নিশ্চিত করতে প্রথমে একটি টাইপ-৪ DBA প্রোফাইল তৈরি করুন:
+SONIRAKHRA-HUAWEI-OLT(config)# dba-profile add profile-id 20 profile-name "GPON_DBA_MAX" type4 max 1024000
+
+ধাপ ২: Service Profile তৈরি করা (পোর্ট কন্ট্রোল)
+ল্যান পোর্টের সেটিংস অটো-ম্যানেজ করার জন্য এবং বারবার নেটিভ ভিএলএন টাইপ করার 
+ঝামেলা এড়াতে native-vlan unconcern মোড দিয়ে সার্ভিস প্রোফাইল ১০ তৈরি করুন:
+MODEL: MA5800-X7
+SONIRAKHRA-HUAWEI-OLT(config)# ont-srvprofile gpon profile-id 10 profile-name "Sonirakhra-GPON-Srv10"
+SOSONIRAKHRA-HUAWEI-OLT(config-gpon-srvprofile-10) ont-port pots adaptive eth adaptive
+SOSONIRAKHRA-HUAWEI-OLT(config-gpon-srvprofile-10) native-vlan unconcern
+SOSONIRAKHRA-HUAWEI-OLT(config-gpon-srvprofile-10) commit
+SOSONIRAKHRA-HUAWEI-OLT(config-gpon-srvprofile-10) quit
+MODEL: MA5683T
+SYL-TILAGHOR-HUAWEI(config)# ont-srvprofile gpon profile-id 14 profile-name "srv-profile_14"
+SYL-TILAGHOR-HUAWEI (config-gpon-srvprofile-14) # ont-port pots adaptive eth adaptive
+SYL-TILAGHOR-HUAWEI (config-gpon-srvprofile-14) # ring check enable
+SYL-TILAGHOR-HUAWEI (config-gpon-srvprofile-14) # ring check resume-interval 120
+SYL-TILAGHOR-HUAWEI (config-gpon-srvprofile-14)# commit
+
+
+ধাপ ৩: Line Profile তৈরি করা (পোর্ট-ভিত্তিক ট্রাফিক মোড)
+সার্ভিস পোর্টে সরাসরি যেন eth 1 ব্যবহার করা যায়, সেজন্য কোনো জেম পোর্ট (GEM Port) ছাড়াই সম্পূর্ণ পোর্ট-ভিত্তিক (mapping-mode port) লাইন প্রোফাইল ১০ তৈরি করুন:
+MODEL:MA5800-X7
+SONIRAKHRA-HUAWEI-OLT(config)# ont-lineprofile gpon profile-id 10 profile-name "Sonirakhra-GPON-Line10"
+SONIRAKHRA-HUAWEI-OLT(config-gpon-lineprofile-10)# tcont 1 dba-profile-id 20
+SONIRAKHRA-HUAWEI-OLT(config-gpon-lineprofile-10)# mapping-mode port
+SONIRAKHRA-HUAWEI-OLT(config-gpon-lineprofile-10)# commit
+SONIRAKHRA-HUAWEI-OLT(config-gpon-lineprofile-10)# quit
+MODEL:  MA5683T
+SYL-TILAGHOR-HUAWEI(config)# ont-lineprofile gpon profile-id 14 profile-name "line-profile_14"
+SYL-TILAGHOR-HUAWEI (config-gpon-lineprofile-14)# tr069-management ip-index 1
+SYL-TILAGHOR-HUAWEI (config-gpon-lineprofile-14)# tcont 1 dba-profile-id 14
+SYL-TILAGHOR-HUAWEI (config-gpon-lineprofile-14)# commit
+SYL-TILAGHOR-HUAWEI (config-gpon-lineprofile-14)# Quit
+
+
+
+২. নতুন ONU রেজিস্টার এবং ইউজার সচল করার ফাইনাল কমান্ড (Daily Task)
+এবার জিপন কার্ডের নির্দিষ্ট পোর্টে (যেমন: স্লট ০, পোর্ট ১) আপনার ওএনইউ-টি (SN: 485755444FD30178, ONT ID: 0) উপরের প্রোফাইলগুলো দিয়ে রেজিস্টার করুন:
+
+SONIRAKHRA-HUAWEI-OLT(config)# interface gpon 0/1
+SONSONIRAKHRA-HUAWEI-OLT(config-if-gpon-0/1) ont add 0 sn-auth 485755444FD30178 omci ont-lineprofile-id 10 ont-srvprofile-id 10
+SONSONIRAKHRA-HUAWEI-OLT(config-if-gpon-0/1) uit
+
+
+
+⇒ ধাপ ১: নতুন ওএনইউ-এর ম্যাক ও পোর্ট খুঁজে বের করা:
+SONIRAKHRA-HUAWEI-OLT# display ont autofind all
+
+⇒ ধাপ ২: ০/১ পোর্টে ওএনইউ রেজিস্টার করা (এখানে ONT ID '1' এবং MAC '601C-D301-789D' দিয়ে):
+SONIRAKHRA-HUAWEI-OLT(config)# interface epon 0/1
+SONIRAKHRA-HUAWEI-OLT(config-if-epon-0/1)# port 0 ont-auto-find enable
+SONIRAKHRA-HUAWEI-OLT(config-if-epon-0/1)# ont add 1 mac-auth 601C-D301-789D oam ont-lineprofile-id 13 ont-srvprofile-id 13 desc "nur"
+SONIRAKHRA-HUAWEI-OLT(config-if-epon-0/1)# quit
+
+⇒ ধাপ ৩: VLAN 885 এর ডাটা পাসের জন্য সার্ভিস পোর্ট তৈরি করা (রাউটারে ভিল্যান ছাড়া ডায়াল করতে default মোড):
+SONIRAKHRA-HUAWEI-OLT(config)# service-port  vlan 885 epon 0/1/0 ont 1 eth 1 multi-service user-vlan untagged tag-transform default`;
+
+    const VERBATIM_GEM_PORT = `GEM PORT CONFIGURATION 
+
+
+GEM Port (GPON Encapsulation Method Port) হলো GPON নেটওয়ার্কে OLT এবং ONU-র মধ্যে ডাটা চলাচলের ভার্চুয়াল টানেল বা লেন, যা সাধারণত একাধিক সার্ভিস আলাদা করতে, ব্যান্ডউইথ/QoS নিয়ন্ত্রণ করতে এবং থার্ড-পার্টি (Non-Huawei) ONU সাপোর্ট করানোর জন্য ব্যবহার করা হয়।
+
+GEM Port কখন ব্যবহার করা হয়? (প্রধান ৪টি কারণ)
+ক) থার্ড-পার্টি (Non-Huawei) ONU চালানোর জন্য (সবচেয়ে বড় কারণ):
+আপনার আগের প্রোফাইল ১৪-তে যেমন কোনো GEM Port ছিল না, সেটি শুধু Huawei-র নিজস্ব কিছু ONU-তে অটো-ম্যাপিংয়ে কাজ করে। কিন্তু বাংলাদেশের ISP মার্কেটে প্রচলিত VSOL, C-Data, BDCOM, ZTE বা Netis ONU-গুলো Huawei OLT-তে কানেক্ট করলে লাইন প্রোফাইলে স্পষ্টভাবে GEM Port (gem add) এবং GEM Mapping (gem mapping) না থাকলে ইন্টারনেট পাস হয় না।
+খ) একই ONU দিয়ে একাধিক সার্ভিস আলাদা করতে (Multi-Service):
+ধরুন, একটি কর্পোরেট বা বাসার ONU-তে আপনি একসাথে ইন্টারনেট (PPPoE), IPTV, এবং IP Phone (VoIP) চালাবেন। প্রতিটি সার্ভিসের ডাটা যেন একটার সাথে আরেকটা মিশে না যায়, সেজন্য প্রতিটি সার্ভিসের জন্য আলাদা আলাদা GEM Port (যেমন: gemport 0, gemport 1, gemport 2) তৈরি করা হয়।
+গ) সার্ভিসের গুরুত্ব অনুযায়ী ব্যান্ডউইথ ও QoS (Priority) দিতে:
+GEM Port ব্যবহার করে আপনি ঠিক করে দিতে পারেন কোন ট্রাফিক আগে যাবে। যেমন: ভয়েস কল বা গেমিং ট্রাফিককে High Priority GEM Port-এ এবং সাধারণ ডাউনলোডকে Normal GEM Port-এ রাখা যায়।
+ঘ) ট্রাফিক আইসোলেশন ও সিকিউরিটির জন্য:
+একই PON পোর্টে থাকা একাধিক কাস্টমার বা পোর্টের ডাটা এনক্রিপশন (encrypt on) ও নিরাপদ রাখার জন্য GEM Port ব্যবহার করা হয়।
+
+
+
+
+
+CONFIGURATION: 
+
+# ১. SRV Profile 
+SONIRAKHRA-HUAWEI-OLT(config)# ont-srvprofile gpon profile-id 11 profile-name "srv-profile_11" 
+ont-port pots adaptive eth adaptive 
+port vlan eth 1 transparent 
+port vlan eth 2 transparent 
+port vlan eth 3 transparent 
+port vlan eth 4 transparent 
+commit 
+quit 
+
+# ২. Line Profile 
+
+SONIRAKHRA-HUAWEI-OLT(config)# ont-lineprofile gpon profile-id 11 profile-name "line-profile_11" 
+tcont 1 dba-profile-id 14 
+gem add 0 eth tcont 1 
+gem mapping 0 0 vlan untag 
+commit 
+quit 
+
+
+ONT ADD: ont add 1 11 sn-auth "48575443XXXXXXXX" omci ont-lineprofile-id
+VLAN TAG: service-port vlan 111 gpon 0/1/1 ont 11 gemport 0 multi-service user-vlan untagged tag-transform default`;
+
+    const BDCOM_STEP_1 = `1️⃣ Basic Configuration
+enable
+configure terminal
+Step 1: Set Hostname and Domain Name   
+OLT(config)# hostname OLTName       
+OLT(config)# ip domain-name example.com ⇒(important for enabling SSH later)   
+Step 2: Assign IP Address for Management ( For Access OLT Over Internet ) 
+OLT(config)#  interface vlan 1
+ip address 192.168.1.2 255.255.255.0
+no shutdown
+exit
+আইপি বসানোর জন্য একটা ভিল্যান লাগে, সেটা আগে থেকে সুইচ এ তৈরি থাকতে হবে, ভিল্যান ১ বাই ডিফল্ট তৈরি করাই থাকে, আমরা চাইলে অন্য ৯৯৯ ভিল্যান তৈরি করেও আইপি বসাতে পারবো । সে-ক্ষেত্রে ভিল্যান ১ কে সাটডাউন করে রাখতে হবে ।
+Step 3:Set the Default Gateway (for remote access if the OLTis managed remotely):
+OLT(config)# ip default-gateway 192.168.1.1
+
+Step 4: Set Password ( For TelneT)
+#Set the Enable Password (For enter privileged EXEC mode.: 
+OLT(config)# enable secret YourEnablePassword
+#Set the Console Password (For Physical Access):
+OLT(config)# line con 0
+password YourConsolePassword
+login
+exit
+#Set VTY Line Password (for SSH/telnet/remote access): 
+OLT(config)# line vty 0 15
+password YourVTYPassword
+login
+Exit
+#Set Aux password 
+OLT(config)# line AUX 0
+password cisco456
+login 
+Exit
+#password Encription
+OLT(config)# service password-encryption
+Step 5: Create New User 
+#Create User
+OLT(config)# username tamim privilege 15 secret YourPassword 
+OLT(config)# username admin privilege 1 secret YourPassword 	
+
+#set User & password  For Login 
+OLT(config)# line con 0
+login local
+exit
+OLT(config)# line vty 0 15
+login local
+exec-timeout ১৮০০ ( একবার লগিন করলে কতক্ষন থাকবে লগিন অবস্থায়) 
+exit
+Step 6: Secure Access Using SSH: Uporer sob part complete kore tarpor nicer kaj krte hbe 
+#Generate SSH Keys: SSH requires RSA keys. Generate the RSA keys to enable SSH access.
+OLT(config)# crypto key generate rsa
+Type: 1024-2048
+ip sshd enable 
+Ip ssh version 2
+#Enable SSH: Enable SSH access on the VTY lines.
+OLT(config)# line vty 04
+transport input ssh
+Login local
+exit
+#Set Usernames and Passwords for SSH Login: Create a user with the required privilege level:
+ OLT(config)# username admin privilege 15 secret YourPassword
+OLT(config)# username tamim privilege 1 secret YourPassword
+
+#Save the Configuration: Ensure the changes are saved:
+OLT#write memory
+#Access Device with SSH ( Use Command Promt) :
+Ssh -l username SwitchipAddress
+
+Step 7: Configure Time Zone 
+#Set Dynamic Time Using NTP Server :
+OLT(config)# ntp server <Linux_server_IP>
+ntp server 10.160.1.21
+ntp server 103.43.148.148
+ntp server 27.54.148.2
+show ntp status 
+
+#Set Time Zone Statically :
+OLT(config)# clock timezone <timezone_name> <offset>
+clock timezone UTC +6 
+time-zone BD 6 0
+show clock
+#Set the Time Manually
+OLT(config)# clock set <HH:MM:SS> <DD> <MONTH> <YYYY>
+clock set 15:30:00 7 January 2025
+show clock
+
+Step 8. SNMP Configuration (NMS & Monitoring-এর জন্য) Zabbix, Cacti বা LibrenMS দিয়ে OLT এবং ONU-এর স্ট্যাটাস ও ট্রাফিকের গ্রাফ দেখার জন্য:
+OLT(config)# snmp-server community public ro
+OLT(config)# snmp-server location DataCenter
+OLT(config)# snmp-server contact admin@example.com
+Exp: snmp-server community 0 xpress.secret RO
+Exp: snmp-server location ESKATON-POP[23.746000,90.394402],Dhaka,BD
+Step 9: System Logging (Syslog) লগ ফিল্টার এবং সিস্টেমে হওয়া ঘটনা ট্র্যাক করার জন্য:
+OLT(config)# logging buffered 4096
+OLT(config)# logging host <Syslog_Server_IP>
+
+Step 10: Create Vlan And Delete Vlan
+#Create  Vlan ( Working configuration Mode) 
+OLT(config)# vlan 10(Vlan ID)
+OLT(vlan)# Name management-VLAN(Name of Vlan) 
+
+#Delete All Vlan ( Working Enable Mode) 
+OLT# show flash ( Check Vlan Database)
+OLT# delete vlan.dat ( vlan database name)
+OLT# reload
+OLT# show vlan ( Check Vlan Name) 
+
+#Delete Singel Vlan ( Working Enable Mode) 
+OLT-(config)# no vlan 10    OR
+OLT# vlan database
+OLT(vlan)# no vlan 10(vlanID) 
+Step 7: ACL ( Manage Access ) 
+Full Configuration   Are Available ACL Part 
+Step 8: Configure Port Security(Skip Maximum Time)
+Port security limits the number of MAC addresses allowed on a port.এর মাধ্যমে আমরা সেট করে দিতে পারি এই পোর্টে মাক্সিমাম কয়টা ডিভাইস এর  ম্যাক এক্সেস করতে পারবে, কোন কোন ম্যাক গুলো এই পোর্ট ব্যাবহার করে ডাটা আদান-প্রদান করতে পারবে । পোর্ট সিকিউরিটি যোগ করলে আমরা যে ম্যাক গুলোকে এক্সেস দিবো সেগুলো ছাড়া অন্য কোন ম্যাক ডাটা আদান প্রদান করতে পারবে না । লিমিট সেট করলে সেই লিমিটের বেশি কোন ম্যাক কাজ করবে না । 
+Enable Port Security on Ports:
+(config)#interface fa0/4
+switchport mode access
+switchport port-security
+
+
+#Set Maximum Allowed MAC on Ports:
+switchport port-security maximum 2
+switchport port-security violation restrict
+switchport port-security mac-address sticky
+#Allowed Specific MAC on Ports:
+switchport port-security mac-address <MAC ADDRESS> 
+
+#Show Configuration: 
+show port-security 
+show port-security interface <interface_id>`;
+
+    const BDCOM_STEP_2 = `2️⃣ Uplink Configuration (Core OLT এ যাবে)
+interface gigabitethernet 0/6
+description TO-CORE
+no spanning-tree
+switchport mode  trunk
+switchport mode dot1q-tunnel-uplink 
+ storm-control broadcast threshold 500
+ no storm-control multicast threshold
+ storm-control unicast threshold 500
+no shutdown
+Exit`;
+
+    const BDCOM_STEP_3 = `3️⃣ Onu & User Control 
+১. SLA Template তৈরি করুন
+Switch# config
+Switch(config)# epon sla-template SLA_1G_15M
+Switch(config-sla-template-SLA_1G_15M)# pir 1000000 cir 15000
+Switch(config-sla-template-SLA_1G_15M)# exit
+
+২. ONU Configuration Profile তৈরি করুন
+Switch(config)# epon onu-config-template ONU_TAG_820
+Switch(config-onu-config-template-ONU_TAG_820)# cmd-line epon onu port 1 ctc vlan mode tag 820 priority 0
+Switch(config-onu-config-template-ONU_TAG_820)# cmd-line epon onu port 1 ctc loopback detect
+Switch(config-onu-config-template-ONU_TAG_820)# cmd-line epon onu port 1 ctc notify loopback
+Switch(config-onu-config-template-ONU_TAG_820)# cmd-line epon onu port 1 storm-control mode 4 threshold 100000
+Switch(config-onu-config-template-ONU_TAG_820)# cmd-line epon sla upstream pir 1000000 cir 15000
+Switch(config-onu-config-template-ONU_TAG_820)# cmd-line epon sla downstream pir 1000000 cir 15000
+Switch(config-onu-config-template-ONU_TAG_820)# exit
+
+৩. PON পোর্টে Template Apply (Bind) করুন
+যে PON ইন্টারফেসে (যেমন: EPON 0/1) এই অটো-কনফিগারেশন চালু করতে চান, সেখানে বাইন্ড করে দিন:
+Switch(config)# interface EPON 0/1
+Switch(config-if-EPON0/1)# epon bind-sla-template SLA_1G_15M
+Switch(config-if-EPON0/1)# epon bind-onu-config-template ONU_TAG_820
+Switch(config-if-EPON0/1)# exit
+Switch# write
+কিভাবে কাজ করবে: এখন EPON 0/1 পোর্টে কোনো নতুন ONU যুক্ত হয়ে Register হওয়ার সাথে সাথেই OLT স্বয়ংক্রিয়ভাবে VLAN 820 Tag, Loopback Detect, Storm Control এবং SLA Limiting প্রোফাইল প্রয়োগ করে দেবে।
+
+৪. নতুন অটো-ডিটেক্ট হওয়া ONU দেখতে:
+OLT# show epon active-onu`;
+
+    const BDCOM_STEP_4 = `3️⃣  AAA for OLT Login (Admin Login Control)
+এটা ব্যবহার হয় যাতে:
+কে OLT-তে লগিন করবে
+কোন ইউজার কী permission পাবে
+লগ রাখা যায়
+
+
+
+✅ Local Authentication Enable
+aaa enable
+User Create:
+username admin password 0 admin123
+username noc privilege 15 password 0 noc123
+Console / Telnet / SSH এ Apply:
+line console 0
+login local
+Exit
+
+line telnet 0 4
+login local
+exit
+
+🌐 2️⃣ RADIUS Server দিয়ে AAA (Recommended for ISP)
+যদি আপনার Core Router (যেমন MikroTik) এ RADIUS থাকে, তাহলে OLT login বা subscriber auth RADIUS দিয়ে করতে পারেন।
+
+✅ RADIUS Server Add
+radius-server host 10.10.10.5 key radius123
+AAA Method Set করুন:
+aaa authentication login default radius local
+aaa authorization exec default radius local
+aaa accounting exec default radius
+👉 মানে:
+আগে RADIUS try করবে
+না পেলে local user দিয়ে login হবে
+
+
+
+👥 Subscriber AAA (PPPoE User Authentication)
+সাধারণ ISP Design এ:
+OLT = Layer 2 Bridge
+PPPoE Server = Core Router
+RADIUS = User Authentication
+Flow:
+User → ONU → OLT → VLAN → Core Router → RADIUS → Internet
+OLT সাধারণত subscriber authenticate করে না (Router করে)।`;
+
+    const BDCOM_STEP_5 = `4️⃣BDCOM OLT FailOver Configure: 
+
+interface GigaEthernet0/5 
+description from-JB-POP 
+no spanning-tree 
+OLTport mode dot1q-tunnel-uplink
+backup-link-group 1 active 
+storm-control broadcast threshold 5 
+storm-control multicast threshold 5 
+storm-control unicast threshold 5 
+interface GigaEthernet0/6 
+description from SA-POP 
+no spanning-tree 
+OLTport mode dot1q-tunnel-uplink 
+backup-link-group 1 backup 
+storm-control broadcast threshold 5
+ storm-control multicast threshold 5 
+storm-control unicast threshold 5 
+
+🌪 Storm Control কী?
+Network-এ যদি হঠাৎ করে খুব বেশি Broadcast / Multicast / Unknown Unicast ট্রাফিক আসে, তাকে বলে Broadcast Storm। এতে:
+CPU load বেড়ে যায়
+OLT hang করতে পারে
+User internet slow হয়ে যায়
+পুরো POP down হতে পারে
+Storm control এসব ট্রাফিক limit করে।
+📌 প্রতিটা লাইনের মানে
+1️⃣ broadcast threshold 5
+👉 Broadcast traffic যদি পোর্টের মোট bandwidth এর ৫% এর বেশি হয়, তাহলে limit/drop করবে।
+Broadcast উদাহরণ:
+ARP request
+DHCP Discover
+
+2️⃣ multicast threshold 5
+👉 Multicast traffic ৫% এর বেশি হলে limit করবে।
+Multicast উদাহরণ:
+IPTV
+Some routing protocol
+
+3️⃣ unicast threshold 5
+👉 Unknown unicast ৫% এর বেশি হলে limit করবে।
+Unknown unicast হয় যখন:
+MAC address table এ destination পাওয়া যায় না
+
+🎯 5 মানে কি?
+5 মানে ৫% of total port bandwidth
+যেমন:
+যদি পোর্ট 1Gbps হয়
+তাহলে ৫% = 50Mbps
+তার বেশি হলে OLT ট্রাফিক drop করা শুরু করবে
+
+⚠️ 5% বেশি কম নাকি?
+🔹 POP uplink হলে → 5% একটু কম হতে পারে
+ 🔹 Access port হলে → 5% ঠিক আছে
+ 🔹 IPTV থাকলে → multicast 5% কম হতে পারে
+অনেক ISP uplink এ দেয়:
+broadcast 10
+multicast 20
+unicast 10`;
+
+    let currentVendor = 'Huawei';
+    let vendorMode = 'only-configure';
+    let currentSection = 'all';
+    const commandStore = [];
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>');
+    }
+
+    function isCliCommandLine(line) {
+      const t = line.trim();
+      if (!t || t.startsWith('#') || t.startsWith('⇒') || t.startsWith('---')) return false;
+      if (/^[\u0980-\u09FF]/.test(t)) return false;
+      if (t.endsWith(':') && !t.includes('#') && !t.includes('(')) return false;
+      if (/^(ACCESS OLT|Common configuration|EPON|GPON|GEM PORT CONFIGURATION|CONNECT OLT|Management IP Plan|Configuration:|Connectivity Test:|কনফিগারেশন কমান্ডসমূহ|ধাপগুলোর বিস্তারিত বিবরণ|Flow:)$/i.test(t)) return false;
+      if (/^MODEL:\s*/i.test(t)) return false;
+      if (/^(Step\s+\d+|1️⃣|2️⃣|3️⃣|4️⃣|🌐|👥|🌪|📌|🎯|⚠️)/.test(t)) return false;
+      if (t.includes('#') || t.includes('(')) return true;
+      return /^(vlan|interface|quit|exit|commit|enable|config|configure|terminal|sysname|hostname|no shutdown|switchport|service-port|ont|onu|port|tcont|gem|dba-profile|ont-lineprofile|ont-srvprofile|snmp-agent|snmp-server|ntp-service|ntp\b|clock\b|time-zone|logging|timezone|display|show|save|write|reload|delete|ip|ssh|sysman|ping|llid|mapping-mode|ring\b|tr069|native-vlan|line\b|password|login|username|crypto|storm-control|description|no spanning-tree|epon\b|aaa\b|radius-server|backup-link-group|OLTport)\b/i.test(t);
+    }
+
+    function highlightCliLine(line) {
+      const trimmed = line.trimStart();
+      if (trimmed.startsWith('!') || trimmed.startsWith('#')) {
+        return `<span class="cli-cmt">${escapeHtml(line)}</span>`;
+      }
+
+      const indentMatch = line.match(/^\s*/);
+      const indent = indentMatch ? indentMatch[0] : '';
+      const rest = line.slice(indent.length);
+      const parts = rest.split(/\s+/);
+
+      const kwSet = new Set([
+        'vlan', 'interface', 'quit', 'exit', 'commit', 'enable', 'config',
+        'configure', 'terminal', 'sysname', 'hostname', 'no', 'shutdown', 'switchport',
+        'service-port', 'ont', 'onu', 'port', 'tcont', 'gem', 'dba-profile',
+        'ont-lineprofile', 'ont-srvprofile', 'snmp-agent', 'snmp-server',
+        'ntp-service', 'ntp', 'clock', 'time-zone', 'logging', 'timezone',
+        'display', 'show', 'save', 'write', 'reload', 'delete', 'ip', 'ssh',
+        'sysman', 'line', 'password', 'login', 'username', 'crypto',
+        'storm-control', 'description', 'epon', 'aaa', 'radius-server', 'backup-link-group'
+      ]);
+
+      const highlighted = parts.map((tok, idx) => {
+        const esc = escapeHtml(tok);
+        const low = tok.toLowerCase();
+        if (idx === 0 && kwSet.has(low)) {
+          return `<span class="cli-kw">${esc}</span>`;
+        }
+        if (idx === 0) {
+          return `<span class="cli-cmd">${esc}</span>`;
+        }
+        if (/^\d+$/.test(tok) || /^\d+\/\d+(\/\d+)?(:\d+)?$/.test(tok) || /^".*"$/.test(tok)) {
+          return `<span class="cli-param">${esc}</span>`;
+        }
+        return `<span class="cli-cmd">${esc}</span>`;
+      });
+
+      return `${escapeHtml(indent)}${highlighted.join(' ')}`;
+    }
+
+    function formatHighlightedScript(rawText) {
+      return rawText.split('\n').map(highlightCliLine).join('\n');
+    }
+
+    function formatDetailsNote(rawText) {
+      return rawText.split('\n').map(line => {
+        const t = line.trim();
+        if (t.startsWith('#') || /^[১-৯]\.\s/.test(t) || /^(1️⃣|2️⃣|3️⃣|4️⃣)/.test(t) || /^Step\s+\d+/i.test(t)) {
+          return `<span class="cli-sec-heading">${escapeHtml(line)}</span>`;
+        }
+        if (t.startsWith('⇒') || /^ধাপ\s*[১-৯]\s*:/.test(t) || /^MODEL:\s*/i.test(t) || /^[ক-ঘ]\)\s/.test(t) || /^(🌐|👥|🌪|📌|🎯|⚠️|🔹|👉)/.test(t)) {
+          return `<span class="cli-sub-arrow">${escapeHtml(line)}</span>`;
+        }
+        if (isCliCommandLine(line)) {
+          return highlightCliLine(line);
+        }
+        return `<span class="cli-note-text">${escapeHtml(line)}</span>`;
+      }).join('\n');
+    }
+
+    function copySafe(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => execFallback(text));
+      }
+      return Promise.resolve(execFallback(text));
+    }
+
+    function execFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    }
+
+    function getVars() {
+      const mgmt = document.getElementById('varMgmtVlan').value.trim() || '1000';
+      const svc = document.getElementById('varSvcVlan').value.trim() || '885';
+      const upFull = document.getElementById('varUplink').value.trim() || '0/8/0';
+      const parts = upFull.split('/');
+      const upBoard = parts.length >= 2 ? `${parts[0]}/${parts[1]}` : '0/8';
+      const upPort = parts.length >= 3 ? parts[2] : '0';
+      const pon = document.getElementById('varPon').value.trim() || '0/1';
+      const onu = document.getElementById('varOnuId').value.trim() || '1';
+      return { mgmt, svc, upFull, upBoard, upPort, pon, onu };
+    }
+
+    function buildCommandForStep(stepNum, v) {
+      const { mgmt, svc, upFull, upBoard, upPort, pon, onu } = v;
+
+      if (currentVendor === 'Huawei') {
+        const map = {
+          1: `! Default meth0 IP: 10.11.104.2/24 | Login: root / admin or admin123
+display board 0
+board add ${pon} H901GPLF
+display board 0
+
+enable
+config
+sysname SONIRAKHRA-HUAWEI-OLT
+terminal user name xpress-noc password ChangeMe@123 root`,
+
+          2: `! Create service VLANs & tag uplink port ${upFull}
+vlan ${svc} smart
+port vlan ${svc} ${upBoard} ${upPort}
+
+! In-band Management VLAN ${mgmt}
+vlan ${mgmt}
+interface vlanif ${mgmt}
+ip address 10.160.100.2 255.255.255.0
+quit
+port vlan ${mgmt} ${upBoard} ${upPort}
+ip route-static 0.0.0.0 0.0.0.0 10.160.100.1
+display ip routing-table
+
+! Optional Out-of-band meth 0:
+! interface meth 0
+! ip address 10.160.100.2 255.255.255.0
+! quit`,
+
+          3: `! Timezone & NTP
+timezone GMT+ 06:00
+display time
+display timezone
+ntp-service unicast-server 10.160.100.10 source-interface vlanif ${mgmt}
+display ntp-service status
+
+! SSH & Telnet
+sysman service ssh enable
+ssh user "xpress-noc" authentication-type password
+sysman service telnet enable`,
+
+          4: `! Enable Auto-find on PON port
+interface gpon ${pon}
+port all ont-auto-find enable
+quit
+
+! EPON DBA Profile 20, Line Profile 13 & Service Profile 13
+dba-profile add profile-id 20 profile-name UNLIMITED type4 max 1024000
+ont-lineprofile epon profile-id 13 profile-name EPON_LINE_13
+llid dba-profile-id 20
+commit
+quit
+
+ont-srvprofile epon profile-id 13 profile-name EPON_SRV_13
+ont-port eth 1
+commit
+quit`,
+
+          5: `! Step 1: Find unregistered ONUs
+display ont autofind all
+
+! Step 2: Register EPON ONU (mac-auth)
+interface epon 0/0
+port 0 ont-auto-find enable
+ont add 0 ${onu} mac-auth 601C-D301-789D oam ont-lineprofile-id 13 ont-srvprofile-id 13 desc "nur"
+quit
+
+! Step 3: Bind Service-Port
+service-port vlan ${svc} epon 0/0/0 ont ${onu} eth 1 multi-service user-vlan untagged tag-transform default
+
+! GPON ONU add example (SN auth):
+! interface gpon ${pon}
+! ont add 0 sn-auth 485755444FD30178 omci ont-lineprofile-id 10 ont-srvprofile-id 10
+! quit`,
+
+          6: `! GEM Port Profile 11 (for 3rd-party ONUs: VSOL, C-Data, BDCOM, ZTE, Netis & multi-service)
+ont-srvprofile gpon profile-id 11 profile-name "srv-profile_11"
+ont-port pots adaptive eth adaptive
+port vlan eth 1 transparent
+port vlan eth 2 transparent
+port vlan eth 3 transparent
+port vlan eth 4 transparent
+commit
+quit
+
+ont-lineprofile gpon profile-id 11 profile-name "line-profile_11"
+tcont 1 dba-profile-id 14
+gem add 0 eth tcont 1
+gem mapping 0 0 vlan untag
+commit
+quit
+
+! Add ONT & Service-Port with gemport 0:
+ont add 1 ${onu} sn-auth "48575443XXXXXXXX" omci ont-lineprofile-id 11 ont-srvprofile-id 11
+service-port vlan ${svc} gpon ${pon}/1 ont ${onu} gemport 0 multi-service user-vlan untagged tag-transform default`,
+
+          7: `! MA5800-X7 GPON Service & Line Profile 10
+ont-srvprofile gpon profile-id 10 profile-name "Sonirakhra-GPON-Srv10"
+ont-port pots adaptive eth adaptive
+native-vlan unconcern
+commit
+quit
+
+ont-lineprofile gpon profile-id 10 profile-name "Sonirakhra-GPON-Line10"
+tcont 1 dba-profile-id 20
+mapping-mode port
+commit
+quit
+
+! MA5683T GPON Service & Line Profile 14
+ont-srvprofile gpon profile-id 14 profile-name "srv-profile_14"
+ont-port pots adaptive eth adaptive
+ring check enable
+ring check resume-interval 120
+commit
+quit`,
+
+          8: `snmp-agent
+snmp-agent sys-info version v2c
+snmp-agent community read xpress.secret
+snmp-agent sys-info contact X-Press-NOC
+snmp-agent sys-info location SONIRAKHRA-POP
+snmp-agent target-host trap-hostname dude address 103.43.151.33 udp-port 162 trap-paramsname NMS
+snmp-agent target-host trap-hostname cacti address 103.43.148.70 udp-port 162 trap-paramsname NMS
+snmp-agent mib-view allview include internet
+snmp-agent trap enable standard
+snmp-agent trap-format standard`,
+
+          9: `! Check ONU online status & optical power (DDM)
+display ont info 0/0 ${onu} all
+display ont optical-info 0/0 ${onu}
+
+! Check uplink port physical state & VLAN MAC table
+interface giu ${upBoard}
+display port state all
+quit
+display mac-address vlan ${svc}`,
+
+          10: `! Verify boards & save configuration permanently
+display board 0
+save`
+        };
+        return map[stepNum];
+      }
+
+      if (currentVendor === 'BDCOM') {
+        const map = {
+          1: `enable
+configure terminal
+hostname BDCOM-OLT
+ip domain-name example.com
+interface vlan ${mgmt}
+ip address 192.168.${mgmt}.2 255.255.255.0
+no shutdown
+exit
+ip default-gateway 192.168.${mgmt}.1
+enable secret ChangeMe@123
+username tamim privilege 15 secret ChangeMe@123
+line vty 0 15
+login local
+exec-timeout 1800
+exit
+crypto key generate rsa
+ip sshd enable
+ip ssh version 2
+ntp server 10.160.1.21
+clock timezone UTC +6
+snmp-server community public ro
+logging buffered 4096
+write memory`,
+
+          2: `enable
+configure terminal
+vlan ${svc}
+exit
+interface gigaEthernet ${upFull}
+description TO-CORE
+no spanning-tree
+switchport mode trunk
+switchport mode dot1q-tunnel-uplink
+storm-control broadcast threshold 500
+no storm-control multicast threshold
+storm-control unicast threshold 500
+no shutdown
+exit`,
+
+          3: `enable
+configure terminal
+clock timezone UTC +6
+time-zone BD 6 0
+show clock
+ntp server 103.43.148.148
+show ntp status
+exit`,
+
+          4: `enable
+configure terminal
+epon sla-template SLA_1G_15M
+pir 1000000 cir 15000
+exit
+epon onu-config-template ONU_TAG_${svc}
+cmd-line epon onu port 1 ctc vlan mode tag ${svc} priority 0
+cmd-line epon onu port 1 ctc loopback detect
+cmd-line epon onu port 1 ctc notify loopback
+cmd-line epon onu port 1 storm-control mode 4 threshold 100000
+cmd-line epon sla upstream pir 1000000 cir 15000
+cmd-line epon sla downstream pir 1000000 cir 15000
+exit
+interface EPON ${pon}
+epon bind-sla-template SLA_1G_15M
+epon bind-onu-config-template ONU_TAG_${svc}
+exit
+write`,
+
+          5: `enable
+show epon active-onu
+configure terminal
+interface epon ${pon}:${onu}
+description SUB_${onu}
+epon onu port 1 ctc vlan mode tag ${svc}
+exit`,
+
+          6: `enable
+configure terminal
+interface epon ${pon}:${onu}
+epon onu port 1 loopback-detect enable
+exit`,
+
+          7: `enable
+configure terminal
+interface epon ${pon}:${onu}
+epon sla upstream pir 1000000 cir 15000
+epon sla downstream pir 1000000 cir 15000
+exit`,
+
+          8: `enable
+configure terminal
+aaa enable
+username admin password 0 admin123
+username noc privilege 15 password 0 noc123
+radius-server host 10.10.10.5 key radius123
+aaa authentication login default radius local
+aaa authorization exec default radius local
+aaa accounting exec default radius
+snmp-server community public ro
+snmp-server location DataCenter
+snmp-server contact admin@example.com
+exit`,
+
+          9: `enable
+show epon optical-transceiver-diagnosis interface ePON ${pon}
+show epon onu-information
+show mac address-table interface ePON ${pon}`,
+
+          10: `enable
+configure terminal
+interface GigaEthernet0/5
+description from-JB-POP
+no spanning-tree
+OLTport mode dot1q-tunnel-uplink
+backup-link-group 1 active
+storm-control broadcast threshold 5
+storm-control multicast threshold 5
+storm-control unicast threshold 5
+exit
+interface GigaEthernet0/6
+description from SA-POP
+no spanning-tree
+OLTport mode dot1q-tunnel-uplink
+backup-link-group 1 backup
+storm-control broadcast threshold 5
+storm-control multicast threshold 5
+storm-control unicast threshold 5
+exit
+write all`
+        };
+        return map[stepNum];
+      }
+
+      if (currentVendor === 'VSOL') {
+        const map = {
+          1: `enable\nconfigure terminal\nhostname VSOL-OLT\nvlan ${mgmt}\ninterface vlanif ${mgmt}\nip address 192.168.${mgmt}.2 255.255.255.0\nexit\nexit`,
+          2: `enable\nconfigure terminal\nvlan ${svc}\ninterface ge ${upFull}\nswitchport mode trunk\nswitchport trunk allowed vlan ${svc}\nexit\nexit`,
+          3: `enable\nconfigure terminal\nspanning-tree mode rstp\nexit`,
+          4: `enable\nconfigure terminal\ninterface epon ${pon}\nno shutdown\nswitchport mode trunk\nswitchport trunk allowed vlan ${svc}\nexit\nexit`,
+          5: `enable\nconfigure terminal\ninterface epon ${pon}\nonu ${onu} description SUB_${onu}\nonu ${onu} port 1 vlan mode tag ${svc}\nexit\nexit`,
+          6: `enable\nconfigure terminal\ninterface epon ${pon}\nonu ${onu} loopback-detect enable\nexit\nexit`,
+          7: `enable\nconfigure terminal\ninterface epon ${pon}\nonu ${onu} sla cir 51200 pir 102400\nexit\nexit`,
+          8: `enable\nconfigure terminal\nsnmp-server community ro public\nsnmp-server enable\nexit`,
+          9: `enable\nshow epon optical-transceiver-diagnosis pon ${pon}\nshow mac address-table pon ${pon}`,
+          10: `enable\nconfigure terminal\ninterface epon ${pon}\nonu ${onu} reboot\nexit\nwrite`
+        };
+        return map[stepNum];
+      }
+
+      if (currentVendor === 'C-Data') {
+        const map = {
+          1: `enable\nconfig\nhostname CDATA-OLT\nvlan ${mgmt}\ninterface vlanif ${mgmt}\nip address 192.168.${mgmt}.2 255.255.255.0\nexit\nexit`,
+          2: `enable\nconfig\nvlan ${svc}\ninterface ge ${upFull}\nswitchport mode trunk\nswitchport trunk vlan-allowed ${svc}\nexit\nexit`,
+          3: `enable\nconfig\nrstp enable\nexit`,
+          4: `enable\nconfig\ninterface epon ${pon}\nno shutdown\nswitchport mode trunk\nswitchport trunk vlan-allowed ${svc}\nexit\nexit`,
+          5: `enable\nconfig\ninterface epon ${pon}\nonu ${onu} info SUB_${onu}\nexit\nexit`,
+          6: `enable\nconfig\ninterface epon ${pon}\nonu ${onu} loopback-detection enable\nexit\nexit`,
+          7: `enable\nconfig\ninterface epon ${pon}\nonu ${onu} rate-limit up 51200 down 51200\nexit\nexit`,
+          8: `enable\nconfig\nsnmp-server community read public\nexit`,
+          9: `enable\nshow onu optical-info epon ${pon} ${onu}\nshow mac-address port epon ${pon}`,
+          10: `enable\nconfig\ninterface epon ${pon}\nonu ${onu} reboot\nexit\nwrite`
+        };
+        return map[stepNum];
+      }
+
+      const map = {
+        1: `configure terminal\nhostname ZTE-C320\nvlan ${mgmt}\ninterface mng\nip address 192.168.${mgmt}.2 255.255.255.0\nexit\nexit`,
+        2: `configure terminal\nvlan ${svc}\ninterface gei_${upFull}\nswitchport mode trunk\nswitchport trunk vlan ${svc}\nexit\nexit`,
+        3: `configure terminal\nspanning-tree mode rstp\nexit`,
+        4: `configure terminal\ninterface gpon-olt_${pon}\nno shutdown\nexit\nexit`,
+        5: `configure terminal\ninterface gpon-onu_${pon}:${onu}\ndescription SUB_${onu}\nexit\nexit`,
+        6: `configure terminal\ninterface gpon-onu_${pon}:${onu}\nloopback-detect enable\nexit\nexit`,
+        7: `configure terminal\ninterface gpon-onu_${pon}:${onu}\nprofile up 50M down 50M\nexit\nexit`,
+        8: `configure terminal\nsnmp-server community public ro\nexit`,
+        9: `show gpon onu optical-power gpon-onu_${pon}:${onu}\nshow mac gpon olt gpon-olt_${pon}`,
+        10: `configure terminal\npon-onu-mng gpon-onu_${pon}:${onu}\nreboot\nexit\nwrite`
+      };
+      return map[stepNum];
+    }
+
+    function renderSteps() {
+      const v = getVars();
+      const showTabs = currentVendor === 'Huawei' || currentVendor === 'BDCOM';
+      document.getElementById('vendorTabsBar').style.display = showTabs ? 'inline-flex' : 'none';
+      const container = document.getElementById('stepsContainer');
+      const toc = document.getElementById('tocList');
+      commandStore.length = 0;
+
+      if (currentVendor === 'Huawei' && vendorMode === 'details-configure') {
+        commandStore[0] = VERBATIM_ACCESS_OLT;
+        commandStore[1] = VERBATIM_COMMON_CONFIG;
+        commandStore[2] = VERBATIM_EPON_OLT;
+        commandStore[3] = VERBATIM_GPON_OLT;
+        commandStore[4] = VERBATIM_GEM_PORT;
+
+        container.innerHTML = `
+          <article class="olt-step-block" id="details-step-1">
+            <div class="olt-step-meta"># Step 1 · ACCESS OLT</div>
+            <h2 class="olt-step-title">Step 1: ACCESS OLT</h2>
+            <p class="olt-step-desc">নেটওয়ার্ক বা IP দিয়ে Telnet / SSH এর মাধ্যমে অ্যাক্সেস ও কানেক্ট করার বিস্তারিত নোট।</p>
+            <div class="olt-code-card">
+              <div class="olt-code-top">
+                <span>>_ step-1-access-olt.txt</span>
+                <button type="button" class="olt-copy-btn" onclick="copyStep(0, this)">Copy</button>
+              </div>
+              <pre class="olt-code-pre">${formatDetailsNote(VERBATIM_ACCESS_OLT)}</pre>
+            </div>
+          </article>
+
+          <article class="olt-step-block" id="details-step-2">
+            <div class="olt-step-meta"># Step 2 · COMMON CONFIGURATION</div>
+            <h2 class="olt-step-title">Step 2: Common configuration</h2>
+            <p class="olt-step-desc">বোর্ড চেক ও অ্যাড, ভিল্যান ও আপলিঙ্ক, Management VLAN, সিকিউরিটি, SNMP, NTP এবং Auto Configure নোট।</p>
+            <div class="olt-code-card">
+              <div class="olt-code-top">
+                <span>>_ step-2-common-configuration.txt</span>
+                <button type="button" class="olt-copy-btn" onclick="copyStep(1, this)">Copy</button>
+              </div>
+              <pre class="olt-code-pre">${formatDetailsNote(VERBATIM_COMMON_CONFIG)}</pre>
+            </div>
+          </article>
+
+          <article class="olt-step-block" id="details-step-3">
+            <div class="olt-step-meta"># Step 3 · EPON OLT</div>
+            <h2 class="olt-step-title">Step 3: EPON</h2>
+            <p class="olt-step-desc">ওয়ান-টাইম EPON প্রোফাইল সেটিংস, নতুন ONU রেজিস্টার (Daily Task) এবং মনিটরিং ও ট্রাবলশুটিং কমান্ড।</p>
+            <div class="olt-code-card">
+              <div class="olt-code-top">
+                <span>>_ step-3-epon-olt.txt</span>
+                <button type="button" class="olt-copy-btn" onclick="copyStep(2, this)">Copy</button>
+              </div>
+              <pre class="olt-code-pre">${formatDetailsNote(VERBATIM_EPON_OLT)}</pre>
+            </div>
+          </article>
+
+          <article class="olt-step-block" id="details-step-4">
+            <div class="olt-step-meta"># Step 4 · GPON OLT</div>
+            <h2 class="olt-step-title">Step 4: GPON</h2>
+            <p class="olt-step-desc">ওয়ান-টাইম GPON প্রোফাইল সেটিংস (MA5800-X7 ও MA5683T) এবং নতুন ONU রেজিস্টার ও সার্ভিস পোর্ট কমান্ড।</p>
+            <div class="olt-code-card">
+              <div class="olt-code-top">
+                <span>>_ step-4-gpon-olt.txt</span>
+                <button type="button" class="olt-copy-btn" onclick="copyStep(3, this)">Copy</button>
+              </div>
+              <pre class="olt-code-pre">${formatDetailsNote(VERBATIM_GPON_OLT)}</pre>
+            </div>
+          </article>
+
+          <article class="olt-step-block" id="details-step-5">
+            <div class="olt-step-meta"># Step 5 · GEM PORT</div>
+            <h2 class="olt-step-title">Step 5: GEM PORT</h2>
+            <p class="olt-step-desc">GEM Port ব্যবহারের কারণ, SRV ও Line Profile এবং ONT Add ও Service-Port VLAN Tag কনফিগারেশন।</p>
+            <div class="olt-code-card">
+              <div class="olt-code-top">
+                <span>>_ step-5-gem-port.txt</span>
+                <button type="button" class="olt-copy-btn" onclick="copyStep(4, this)">Copy</button>
+              </div>
+              <pre class="olt-code-pre">${formatDetailsNote(VERBATIM_GEM_PORT)}</pre>
+            </div>
+          </article>
+        `;
+
+        toc.innerHTML = `
+          <a href="#details-step-1" class="olt-toc-link active">Step 1: ACCESS OLT</a>
+          <a href="#details-step-2" class="olt-toc-link">Step 2: Common configuration</a>
+          <a href="#details-step-3" class="olt-toc-link">Step 3: EPON</a>
+          <a href="#details-step-4" class="olt-toc-link">Step 4: GPON</a>
+          <a href="#details-step-5" class="olt-toc-link">Step 5: GEM PORT</a>
+        `;
+        return;
+      }
+
+      if (currentVendor === 'BDCOM' && vendorMode === 'details-configure') {
+        commandStore[0] = BDCOM_STEP_1;
+        commandStore[1] = BDCOM_STEP_2;
+        commandStore[2] = BDCOM_STEP_3;
+        commandStore[3] = BDCOM_STEP_4;
+        commandStore[4] = BDCOM_STEP_5;
+
+        container.innerHTML = `
+          <article class="olt-step-block" id="bdcom-details-step-1">
+            <div class="olt-step-meta"># Step 1 · BASIC CONFIGURATION</div>
+            <h2 class="olt-step-title">Step 1: Basic Configuration</h2>
+            <p class="olt-step-desc">Hostname, Management IP, Gateway, Password, User, SSH, NTP, SNMP, Syslog, VLAN ও Port Security নোট।</p>
+            <div class="olt-code-card">
+              <div class="olt-code-top">
+                <span>>_ bdcom-step-1-basic-configuration.txt</span>
+                <button type="button" class="olt-copy-btn" onclick="copyStep(0, this)">Copy</button>
+              </div>
+              <pre class="olt-code-pre">${formatDetailsNote(BDCOM_STEP_1)}</pre>
+            </div>
+          </article>
+
+          <article class="olt-step-block" id="bdcom-details-step-2">
+            <div class="olt-step-meta"># Step 2 · UPLINK CONFIGURATION</div>
+            <h2 class="olt-step-title">Step 2: Uplink Configuration (Core OLT এ যাবে)</h2>
+            <p class="olt-step-desc">Core uplink trunk, dot1q-tunnel-uplink এবং storm-control কনফিগারেশন।</p>
+            <div class="olt-code-card">
+              <div class="olt-code-top">
+                <span>>_ bdcom-step-2-uplink-configuration.txt</span>
+                <button type="button" class="olt-copy-btn" onclick="copyStep(1, this)">Copy</button>
+              </div>
+              <pre class="olt-code-pre">${formatDetailsNote(BDCOM_STEP_2)}</pre>
+            </div>
+          </article>
+
+          <article class="olt-step-block" id="bdcom-details-step-3">
+            <div class="olt-step-meta"># Step 3 · ONU & USER CONTROL</div>
+            <h2 class="olt-step-title">Step 3: ONU & User Control</h2>
+            <p class="olt-step-desc">SLA Template, ONU Configuration Profile, PON Bind এবং Active ONU চেক করার কমান্ড ও নোট।</p>
+            <div class="olt-code-card">
+              <div class="olt-code-top">
+                <span>>_ bdcom-step-3-onu-user-control.txt</span>
+                <button type="button" class="olt-copy-btn" onclick="copyStep(2, this)">Copy</button>
+              </div>
+              <pre class="olt-code-pre">${formatDetailsNote(BDCOM_STEP_3)}</pre>
+            </div>
+          </article>
+
+          <article class="olt-step-block" id="bdcom-details-step-4">
+            <div class="olt-step-meta"># Step 4 · AAA FOR OLT LOGIN</div>
+            <h2 class="olt-step-title">Step 4: AAA for OLT Login (Admin Login Control)</h2>
+            <p class="olt-step-desc">Local Authentication, RADIUS Server দিয়ে AAA এবং Subscriber PPPoE Authentication ফ্লো নোট।</p>
+            <div class="olt-code-card">
+              <div class="olt-code-top">
+                <span>>_ bdcom-step-4-aaa-login.txt</span>
+                <button type="button" class="olt-copy-btn" onclick="copyStep(3, this)">Copy</button>
+              </div>
+              <pre class="olt-code-pre">${formatDetailsNote(BDCOM_STEP_4)}</pre>
+            </div>
+          </article>
+
+          <article class="olt-step-block" id="bdcom-details-step-5">
+            <div class="olt-step-meta"># Step 5 · FAILOVER & STORM CONTROL</div>
+            <h2 class="olt-step-title">Step 5: BDCOM OLT FailOver Configure & Storm Control</h2>
+            <p class="olt-step-desc">Backup link group failover এবং broadcast, multicast ও unicast storm-control threshold ব্যাখ্যা।</p>
+            <div class="olt-code-card">
+              <div class="olt-code-top">
+                <span>>_ bdcom-step-5-failover-storm-control.txt</span>
+                <button type="button" class="olt-copy-btn" onclick="copyStep(4, this)">Copy</button>
+              </div>
+              <pre class="olt-code-pre">${formatDetailsNote(BDCOM_STEP_5)}</pre>
+            </div>
+          </article>
+        `;
+
+        toc.innerHTML = `
+          <a href="#bdcom-details-step-1" class="olt-toc-link active">Step 1: Basic Configuration</a>
+          <a href="#bdcom-details-step-2" class="olt-toc-link">Step 2: Uplink Configuration</a>
+          <a href="#bdcom-details-step-3" class="olt-toc-link">Step 3: ONU & User Control</a>
+          <a href="#bdcom-details-step-4" class="olt-toc-link">Step 4: AAA for OLT Login</a>
+          <a href="#bdcom-details-step-5" class="olt-toc-link">Step 5: FailOver & Storm Control</a>
+        `;
+        return;
+      }
+
+      const filtered = STEPS_META.filter(s => currentSection === 'all' || s.sec === currentSection);
+
+      container.innerHTML = filtered.map((st, idx) => {
+        const rawCmd = buildCommandForStep(Number(st.num), v);
+        commandStore[idx] = rawCmd;
+        const fname = `${currentVendor.toLowerCase()}-step-${st.num}.cli`;
+        const tipHtml = st.num === '05'
+          ? `<div class="olt-tip-box">💡 <strong>Tip:</strong> Use <a href="/workspace" style="color:#0f766e; font-weight:600;">MacMapper Workspace</a> to generate batch descriptions for all ONUs on this PON port automatically.</div>`
+          : '';
+
+        return `
+          <article class="olt-step-block" id="${st.id}">
+            <div class="olt-step-meta"># Step ${st.num} · ${st.tag}</div>
+            <h2 class="olt-step-title">${st.title}</h2>
+            <p class="olt-step-desc">${st.desc}</p>
+            <div class="olt-code-card">
+              <div class="olt-code-top">
+                <span>>_ ${fname}</span>
+                <button type="button" class="olt-copy-btn" onclick="copyStep(${idx}, this)">Copy</button>
+              </div>
+              <pre class="olt-code-pre">${formatHighlightedScript(rawCmd)}</pre>
+            </div>
+            ${tipHtml}
+          </article>
+        `;
+      }).join('');
+
+      toc.innerHTML = filtered.map((st, i) =>
+        `<a href="#${st.id}" class="olt-toc-link ${i === 0 ? 'active' : ''}">${st.short}</a>`
+      ).join('');
+    }
+
+    function selectVendorTab(mode, btn) {
+      vendorMode = mode;
+      document.querySelectorAll('#vendorTabsBar .olt-mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderSteps();
+    }
+
+    function copyStep(idx, btn) {
+      copySafe(commandStore[idx] || '').then(ok => {
+        if (!ok) return;
+        const prev = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => (btn.textContent = prev), 1200);
+      });
+    }
+
+    function selectVendor(vendor, btn) {
+      currentVendor = vendor;
+      document.querySelectorAll('.olt-vendor-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderSteps();
+    }
+
+    function selectSection(sec, btn) {
+      currentSection = sec;
+      document.querySelectorAll('.olt-sec-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderSteps();
+    }
+
+    function downloadFullGuide() {
+      const content = commandStore.join('\n\n! ------------------------------\n\n');
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `macmapper-${currentVendor.toLowerCase()}-olt-setup.cli`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    window.addEventListener('DOMContentLoaded', renderSteps);
+  </script>
+</body>
+</html>

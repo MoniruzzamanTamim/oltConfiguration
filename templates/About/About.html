@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='olt-solution.png') }}" />
+  <title>MacMapper — About</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='About/About.css') }}" />
+</head>
+<body class="abt-body">
+
+  {% include 'Header/Header.html' %}
+
+  <main class="abt-container">
+    <section class="abt-hero">
+      <span class="abt-badge">About MacMapper & Maintainer</span>
+      <h1 class="abt-title">Built for Practical ISP & NOC Operations</h1>
+      <p class="abt-subtitle">
+        MacMapper streamlines daily fiber/PON troubleshooting by correlating active MikroTik PPPoE sessions with OLT MAC address tables and generating clean vendor-specific CLI descriptions.
+      </p>
+    </section>
+
+    <section class="abt-grid">
+      <div class="abt-card">
+        <h2 class="abt-card-title">Why MacMapper Exists</h2>
+        <p class="abt-text">
+          In day-to-day ISP and NOC operations, tracing an ONU MAC address back to a live PPPoE subscriber across multiple PON ports and OLT vendors can take unnecessary manual lookups. MacMapper automates MAC normalization, subscriber matching, loop/0-PPPoE checks, and CLI script generation.
+        </p>
+        <ul class="abt-list">
+          <li>Normalizes colon, dot, hyphen-4, octet, and raw hex MAC formats into a single canonical key.</li>
+          <li>Supports BDCOM, Huawei, VSOL, C-Data, and ZTE OLT workflows alongside MikroTik active PPPoE exports.</li>
+          <li>Runs locally via Python Flask for fast, private NOC usage.</li>
+        </ul>
+      </div>
+
+      <div class="abt-card">
+        <h2 class="abt-card-title">Developed & Maintained By</h2>
+        <div class="abt-author-name">Md. Moniruzzaman Tamim</div>
+        <div class="abt-author-role">Network & NOC Operations · CSE Undergraduate</div>
+        <p class="abt-text">
+          My work connects day-to-day ISP operations with practical network automation and purpose-built web tools, with a focus on multi-POP routing and PON infrastructure.
+        </p>
+
+        <div class="abt-social-links">
+          <a class="abt-social-link" href="https://github.com/MoniruzzamanTamim" target="_blank" rel="noopener">GitHub</a>
+          <a class="abt-social-link" href="https://www.linkedin.com/in/moniruzzamantamim" target="_blank" rel="noopener">LinkedIn</a>
+          <a class="abt-social-link" href="https://x.com/tamim0399" target="_blank" rel="noopener">X (Twitter)</a>
+          <a class="abt-social-link" href="https://www.facebook.com/moniruzzamantamim99" target="_blank" rel="noopener">Facebook</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="abt-work-section">
+      <div class="abt-work-heading">
+        <span class="abt-badge">Selected Work</span>
+        <h2 class="abt-title">Projects shaped by real NOC workflows</h2>
+        <p class="abt-subtitle">
+          These tools and references focus on reducing repetitive checks, making vendor workflows easier to follow, and turning operational data into useful actions.
+        </p>
+      </div>
+
+      <div class="abt-work-grid">
+        <article class="abt-work-card">
+          <span class="abt-work-number">01</span>
+          <h3 class="abt-work-title">ONU & PPPoE Mapping</h3>
+          <p class="abt-text">
+            Built MacMapper to correlate MikroTik active PPPoE sessions with OLT-learned ONU MAC addresses, then prepare subscriber descriptions in batches.
+          </p>
+          <ul class="abt-list">
+            <li>Normalizes common MAC formats before matching.</li>
+            <li>Highlights unmatched sessions, duplicate MACs, and same-PON loop candidates.</li>
+            <li>Supports editable descriptions, CSV export, and generated CLI scripts.</li>
+          </ul>
+        </article>
+
+        <article class="abt-work-card">
+          <span class="abt-work-number">02</span>
+          <h3 class="abt-work-title">Multi-Vendor OLT Workflows</h3>
+          <p class="abt-text">
+            Created vendor-oriented setup guidance and CLI references for common EPON and GPON operations.
+          </p>
+          <div class="abt-work-tags">
+            <span>BDCOM</span><span>Huawei</span><span>VSOL</span><span>C-Data</span><span>ZTE</span>
+          </div>
+          <p class="abt-work-note">
+            Includes Huawei MA5800-X7 / MA5803T guidance and BDCOM, VSOL, C-Data, and ZTE command workflows.
+          </p>
+        </article>
+
+        <article class="abt-work-card">
+          <span class="abt-work-number">03</span>
+          <h3 class="abt-work-title">NOC-Focused Web Tooling</h3>
+          <p class="abt-text">
+            Developed a local Python Flask application with a browser-based workspace for reviewing mappings and preparing operational output.
+          </p>
+          <ul class="abt-list">
+            <li>Designed around paste-or-upload operational exports.</li>
+            <li>Provides a quick CLI reference and reusable OLT setup playbooks.</li>
+            <li>Uses focused workflows rather than requiring changes to live network devices.</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="abt-focus-card">
+        <h3 class="abt-card-title">Technical Focus</h3>
+        <div class="abt-work-tags abt-focus-tags">
+          <span>ISP / NOC Operations</span>
+          <span>Multi-POP Routing</span>
+          <span>EPON / GPON</span>
+          <span>MikroTik RouterOS</span>
+          <span>OLT Provisioning</span>
+          <span>Python & Flask</span>
+          <span>Web Tooling</span>
+          <span>Monitoring Automation</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+</body>
+</html>

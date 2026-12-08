@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='olt-solution.png') }}" />
+  <title>MacMapper — ONU MAC & PPPoE User Mapping</title>
+  <script>
+    (function () {
+      document.documentElement.dataset.theme =
+        localStorage.getItem('macmapper-theme') === 'dark' ? 'dark' : 'light';
+    })();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='Workspace/Workspace.css') }}" />
+</head>
+<body class="ws-body">
+
+  {% set header_action = 'download_script' %}
+  {% include 'Header/Header.html' %}
+
+  <main class="ws-container">
+    <div class="ws-breadcrumb-bar">
+      <div>Workspace > <strong id="crumbVendor">Huawei</strong> > <span id="crumbProfile">Huawei MA5800-X7</span></div>
+
+      <div class="ws-pill-group">
+        <button type="button" class="ws-pill-btn" data-vendor="BDCOM" onclick="selectVendor('BDCOM', this)">BDCOM</button>
+        <button type="button" class="ws-pill-btn active" data-vendor="Huawei" onclick="selectVendor('Huawei', this)">Huawei</button>
+        <button type="button" class="ws-pill-btn" data-vendor="VSOL" onclick="selectVendor('VSOL', this)">VSOL</button>
+        <button type="button" class="ws-pill-btn" data-vendor="C-Data" onclick="selectVendor('C-Data', this)">C-Data</button>
+        <button type="button" class="ws-pill-btn" data-vendor="ZTE" onclick="selectVendor('ZTE', this)">ZTE</button>
+        <span style="margin:0 4px; color:#cbd5e1;">|</span>
+        <span id="subModelPills" class="ws-pill-group"></span>
+        <button type="button" class="ws-btn-outline" onclick="loadSample()">Load Sample</button>
+        <button type="button" class="ws-btn-outline" onclick="clearAll()">Clear All</button>
+      </div>
+    </div>
+
+    <h1 class="ws-hero-title">ONU MAC & PPPoE User Mapping</h1>
+    <p class="ws-hero-sub" id="heroSub">Drop MikroTik active PPPoE sessions and Huawei MA5800-X7 MAC tables to map subscribers, audit loops, and export batch CLI scripts.</p>
+
+    <div class="ws-options-bar">
+      <strong>CLI Options</strong>
+      <label class="ws-opt-field">
+        <span id="portLabel">Default F/S/P</span>
+        <input type="text" id="defaultPort" class="ws-opt-input" value="0/1/0" oninput="analyzeBackend()" />
+      </label>
+      <label class="ws-opt-field">
+        Desc Prefix
+        <input type="text" id="descPrefix" class="ws-opt-input" placeholder="Optional" oninput="rebuildLocalView()" />
+      </label>
+      <label class="ws-check-label"><input type="checkbox" id="optEnableCfg" onchange="rebuildLocalView()" /> Include enable / config</label>
+      <label class="ws-check-label"><input type="checkbox" id="optSave" onchange="rebuildLocalView()" /> Include save</label>
+      <label class="ws-check-label"><input type="checkbox" id="optQuoteDesc" onchange="rebuildLocalView()" /> Quote desc ("user")</label>
+    </div>
+
+    <div class="ws-grid-2">
+      <div class="ws-card">
+        <div class="ws-card-head">
+          <div>
+            <h2 class="ws-card-title">01. MikroTik Active PPPoE Users</h2>
+            <div class="ws-card-hint">Winbox CSV export, /ppp active print , or detail</div>
+          </div>
+          <label class="ws-btn-outline">
+            ↑ Upload File
+            <input type="file" id="mtFile" hidden accept=".txt,.csv,.log" onchange="handleFileSelect(event, 'mtText', 'mtFileName')" />
+          </label>
+        </div>
+        <textarea id="mtText" class="ws-textarea" placeholder="Drop a MikroTik export file here or paste directly..." oninput="onManualInput()"></textarea>
+        <div class="ws-card-foot">
+          <span id="mtStats">0 active users · 0 unique MACs · No data</span>
+          <span id="mtFileName"></span>
+        </div>
+      </div>
+
+      <div class="ws-card">
+        <div class="ws-card-head">
+          <div>
+            <h2 class="ws-card-title" id="oltCardTitle">02. Huawei MA5800-X7 MAC Table</h2>
+            <div class="ws-card-hint" id="oltCardHint">Run: display mac-address port 0/1/0</div>
+          </div>
+          <label class="ws-btn-outline">
+            ↑ Upload Log
+            <input type="file" id="oltFile" hidden accept=".txt,.csv,.log" onchange="handleFileSelect(event, 'oltText', 'oltFileName')" />
+          </label>
+        </div>
+        <textarea id="oltText" class="ws-textarea" placeholder="Paste OLT MAC address table output here..." oninput="onManualInput()"></textarea>
+        <div class="ws-card-foot">
+          <span id="oltStats">0 PON MAC entries · 0 ONUs · 0 uplinks skipped</span>
+          <span id="oltFileName"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ws-kpi-row">
+      <div class="ws-kpi-card">
+        <div class="ws-kpi-label">Total ONUs Detected</div>
+        <div class="ws-kpi-num" id="kpiTotal">0</div>
+        <div class="ws-kpi-sub" id="kpiUplinkSub">0 uplinks filtered</div>
+      </div>
+      <div class="ws-kpi-card">
+        <div class="ws-kpi-label">Matched to PPPoE</div>
+        <div class="ws-kpi-num" style="color:var(--ws-teal);" id="kpiMatched">0 <span style="font-size:14px; font-weight:600;">(0%)</span></div>
+        <div class="ws-kpi-sub" id="kpiMultiSub">0 Multi-MAC bridged</div>
+      </div>
+      <div class="ws-kpi-card">
+        <div class="ws-kpi-label">0 PPPoE / Rogue Alerts</div>
+        <div class="ws-kpi-num" style="color:#e11d48;" id="kpiZero">0</div>
+        <div class="ws-kpi-sub">Inactive & duplicate MAC check</div>
+      </div>
+      <div class="ws-kpi-card">
+        <div class="ws-kpi-label">CLI Scripts Ready</div>
+        <div class="ws-kpi-num" style="color:var(--ws-violet);" id="kpiReady">0</div>
+        <div class="ws-kpi-sub">Selected for batch output</div>
+      </div>
+      <div class="ws-kpi-card ws-donut-box">
+        <div class="ws-donut-canvas-wrap">
+          <canvas id="wsDonut"></canvas>
+        </div>
+        <div class="ws-legend-list" id="wsDonutLegend">
+          <button type="button" class="ws-legend-item" data-idx="0" onclick="toggleDonutSeries(0, this)">
+            <span class="ws-legend-dot" style="background:#22d3ee;"></span>
+            <span>Matched</span>
+          </button>
+          <button type="button" class="ws-legend-item" data-idx="1" onclick="toggleDonutSeries(1, this)">
+            <span class="ws-legend-dot" style="background:#a78bfa;"></span>
+            <span>Multi-MAC</span>
+          </button>
+          <button type="button" class="ws-legend-item" data-idx="2" onclick="toggleDonutSeries(2, this)">
+            <span class="ws-legend-dot" style="background:#fbbf24;"></span>
+            <span>0 PPPoE</span>
+          </button>
+          <button type="button" class="ws-legend-item" data-idx="3" onclick="toggleDonutSeries(3, this)">
+            <span class="ws-legend-dot" style="background:#fb7185;"></span>
+            <span>Loop / Dup</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ws-bottom-grid">
+      <div class="ws-card">
+        <div class="ws-card-head">
+          <div>
+            <h2 class="ws-card-title">03. ONU to PPPoE User Mapping</h2>
+            <div class="ws-card-hint" id="mappingSub">0 ONUs analyzed · 0 matched · 0 with 0 PPPoE · 0 loop/dup MAC</div>
+          </div>
+          <button type="button" class="ws-btn-outline" onclick="exportCsv()">⬇ Export CSV</button>
+        </div>
+
+        <div class="ws-alert-banner" id="zeroBanner" style="display:none;">
+          <span id="zeroBannerText"><strong>0</strong> ONUs have 0 active PPPoE (inactive / unpaid candidate)</span>
+          <button type="button" class="ws-btn-outline" onclick="setFilterTab('zero')">Inspect 0 PPPoE</button>
+        </div>
+
+        <div class="ws-filter-row">
+          <div class="ws-pill-group" id="filterTabs">
+            <button type="button" class="ws-pill-btn active" data-f="all" onclick="setFilterTab('all', this)">All (0)</button>
+            <button type="button" class="ws-pill-btn" data-f="matched" onclick="setFilterTab('matched', this)">Matched (0)</button>
+            <button type="button" class="ws-pill-btn" data-f="multi" onclick="setFilterTab('multi', this)">Multi-MAC (0)</button>
+            <button type="button" class="ws-pill-btn" data-f="zero" onclick="setFilterTab('zero', this)">0 PPPoE (0)</button>
+            <button type="button" class="ws-pill-btn" data-f="loop" onclick="setFilterTab('loop', this)">Loop / Dup (0)</button>
+          </div>
+          <input type="text" id="filterInput" class="ws-search-input" placeholder="Filter ONU, MAC, user, IP..." oninput="renderTable()" />
+        </div>
+
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr>
+                <th style="width:28px;"><input type="checkbox" checked onchange="toggleAllRows(this.checked)" /></th>
+                <th>ONU Interface</th>
+                <th>OLT Learned MAC(s)</th>
+                <th>MikroTik User</th>
+                <th>Description (Editable)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="onuTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="ws-card">
+        <div class="ws-card-head">
+          <div>
+            <h2 class="ws-card-title" id="cliCardTitle">04. Huawei MA5800-X7 Description Script</h2>
+            <div class="ws-card-hint" id="cliMeta">0 ONU commands · 0 CLI lines ready to paste</div>
+          </div>
+          <div class="ws-pill-group">
+            <button type="button" class="ws-btn-teal" id="copyMainBtn" onclick="copyBatchScript()">Copy Script</button>
+            <button type="button" class="ws-btn-outline" onclick="downloadScriptFile()">.TXT</button>
+          </div>
+        </div>
+
+        <div class="ws-mode-bar">
+          <div class="ws-pill-group">
+            <button type="button" class="ws-mode-tab active" id="tabBatch" onclick="setCliViewMode('batch')">Batch Paste Script</button>
+            <button type="button" class="ws-mode-tab" id="tabPerOnu" onclick="setCliViewMode('per-onu')">Per-ONU Copy</button>
+          </div>
+          <span id="cliSyntaxHint" style="font-size:11px; color:#64748b; font-family:'JetBrains Mono', monospace;">interface gpon 0/1 -> ont modify 0 1 desc <user></span>
+        </div>
+
+        <div id="batchScriptView" class="ws-terminal-wrap">
+          <div class="ws-terminal-meta">
+            <span id="cliFileHint">macmapper-huawei-ma5800-x7.cli</span>
+            <span id="cliLineCountLabel">0 lines</span>
+          </div>
+          <div id="batchLinesContainer"></div>
+        </div>
+
+        <div id="perOnuView" class="ws-per-onu-list" style="display:none;"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const CLEARED_FLAG_KEY = 'macmapper_cleared';
+    const perOnuCommandStore = [];
+
+    const VENDOR_MODELS = {
+      'BDCOM': [
+        { id: 'bdcom-epon', label: 'EPON', name: 'BDCOM EPON', portLabel: 'Default PON Port', defaultPort: '0/1', hint: 'Run: show mac address-table interface ePON 0/1', syntax: 'interface ePON 0/1:1 -> description <user>' },
+        { id: 'bdcom-gpon', label: 'GPON', name: 'BDCOM GPON', portLabel: 'Default PON Port', defaultPort: '0/1', hint: 'Run: show mac address-table interface gpon 0/1', syntax: 'interface gpon 0/1:1 -> description <user>' }
+      ],
+      'Huawei': [
+        { id: 'huawei-ma5800-x7', label: 'MA5800-X7', name: 'Huawei MA5800-X7', portLabel: 'Default F/S/P', defaultPort: '0/1/0', hint: 'Run: display mac-address port 0/1/0', syntax: 'interface gpon 0/1 -> ont modify 0 1 desc <user>' },
+        { id: 'huawei-ma5803t', label: 'MA5803T', name: 'Huawei MA5803T', portLabel: 'Default F/S/P', defaultPort: '0/1/0', hint: 'Run: display mac-address port 0/1/0', syntax: 'interface gpon 0/1 -> ont modify 0 1 desc <user>' }
+      ],
+      'VSOL': [
+        { id: 'vsol-epon', label: 'EPON', name: 'VSOL EPON', portLabel: 'Default PON Port', defaultPort: '0/1', hint: 'Run: show mac address-table pon 0/1', syntax: 'interface epon 0/1 -> onu 1 description <user>' },
+        { id: 'vsol-gpon', label: 'GPON', name: 'VSOL GPON', portLabel: 'Default PON Port', defaultPort: '0/1', hint: 'Run: show mac address-table pon 0/1', syntax: 'interface gpon 0/1 -> onu 1 description <user>' }
+      ],
+      'C-Data': [
+        { id: 'cdata-epon', label: 'EPON', name: 'C-Data EPON', portLabel: 'Default PON Port', defaultPort: '0/0', hint: 'Run: show mac-address port epon 0/0', syntax: 'interface epon 0/0 -> onu 1 info <user>' },
+        { id: 'cdata-gpon', label: 'GPON', name: 'C-Data GPON', portLabel: 'Default F/S/P', defaultPort: '0/0/1', hint: 'Run: show mac-address port gpon 0/0/1', syntax: 'interface gpon 0/0 -> ont description 1 1 <user>' }
+      ],
+      'ZTE': [
+        { id: 'zte-olt', label: 'C300 / C320', name: 'ZTE C300 / C320', portLabel: 'Default F/S/P', defaultPort: '1/1/1', hint: 'Run: show mac gpon olt gpon-olt_1/1/1', syntax: 'interface gpon-onu_1/1/1:1 -> description <user>' }
+      ]
+    };
+
+    const SAMPLE_MT = `Flags: R - RADIUS
+0 R rahim_home        pppoe   34:60:F9:AA:11:22 10.10.20.11     4d12:05:18
+1 R karim.isp         pppoe   C8:3A:35:44:55:66 10.10.20.12     2d08:41:02
+2 R dhaka_fiber_03    pppoe   B0:95:75:77:88:99 10.10.20.13     1w1d03:20:44
+3 R tanvir_net        pppoe   50:D4:F7:12:34:56 10.10.20.14     18h14m09s
+4 R suman_enterprise  pppoe   D4:6E:0E:98:76:54 10.10.20.15     6d01:11:30
+5 R hasib_office      pppoe   E4:BE:ED:22:33:44 10.10.20.16     9h40m12s
+6 R mahmud_line2      pppoe   9C:A2:F4:55:66:77 10.10.20.17     3d19:02:55
+7 R nusrat_home       pppoe   18:D6:C7:88:99:AA 10.10.20.18     12h05m41s
+8 R farhan_zone       pppoe   AC:84:C6:BB:CC:DD 10.10.20.19     5d07:33:10`;
+
+    const SAMPLE_OLT = `----------------------------------------------------------------------------
+SRV-PORT  TYPE      MAC            MAC-TYPE   VLAN   F/S /P   VPI  VCI  FLOW
+----------------------------------------------------------------------------
+10  gpon      3460-f9aa-1122 dynamic     100   0/1 /0   0    -    -
+11  gpon      c83a-3544-5566 dynamic     100   0/1 /0   1    -    -
+12  gpon      b095-7577-8899 dynamic     100   0/1 /0   2    -    -
+13  gpon      50d4-f712-3456 dynamic     100   0/1 /0   3    -    -
+14  gpon      d46e-0e98-7654 dynamic     100   0/1 /0   4    -    -
+15  gpon      e4be-ed22-3344 dynamic     100   0/1 /0   4    -    -
+16  gpon      0011-2233-4499 dynamic     100   0/1 /0   5    -    -
+17  gpon      9ca2-f455-6677 dynamic     100   0/1 /1   0    -    -
+18  gpon      18d6-c788-99aa dynamic     100   0/2 /0   1    -    -
+-   eth       ac84-c6bb-ccdd dynamic     100   0/8 /0   -    -    -
+----------------------------------------------------------------------------`;
+
+    let activeVendor = 'Huawei';
+    let activePlatform = 'huawei-ma5800-x7';
+    let filterTab = 'all';
+    let cliViewMode = 'batch';
+    let viewRows = [];
+    let backendSummary = { mikrotik_count: 0, onu_count: 0, matched_count: 0, zero_pppoe_count: 0, loop_count: 0 };
+    let analyzeTimer = null;
+    let donut = null;
+
+    let rawDonutValues = [0, 0, 0, 0];
+    const hiddenDonutSeries = new Set();
+
+    function copyToClipboardSafe(text) {
+      if (!text) return Promise.resolve(false);
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text)
+          .then(() => true)
+          .catch(() => fallbackExecCopy(text));
+      }
+      return Promise.resolve(fallbackExecCopy(text));
+    }
+
+    function fallbackExecCopy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return Boolean(ok);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function flashButtonLabel(btn, copiedText) {
+      if (!btn) return;
+      const original = btn.dataset.origLabel || btn.textContent;
+      btn.dataset.origLabel = original;
+      btn.textContent = copiedText;
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(() => {
+        btn.textContent = original;
+      }, 1300);
+    }
+
+    function renderSubModels() {
+      const container = document.getElementById('subModelPills');
+      const models = VENDOR_MODELS[activeVendor] || [];
+      container.innerHTML = '';
+      models.forEach((m, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ws-pill-btn' + (m.id === activePlatform ? ' active' : '');
+        btn.textContent = m.label;
+        btn.onclick = () => {
+          activePlatform = m.id;
+          applyPlatformMeta();
+          renderSubModels();
+          analyzeBackend();
+        };
+        if (idx === 0 && !models.some(x => x.id === activePlatform)) {
+          activePlatform = m.id;
+        }
+        container.appendChild(btn);
+      });
+    }
+
+    function applyPlatformMeta() {
+      const models = VENDOR_MODELS[activeVendor] || [];
+      const model = models.find(m => m.id === activePlatform) || models[0];
+      document.getElementById('crumbVendor').textContent = activeVendor;
+      document.getElementById('crumbProfile').textContent = model.name;
+      document.getElementById('heroSub').textContent = `Drop MikroTik active PPPoE sessions and ${model.name} MAC tables to map subscribers, audit loops, and export batch CLI scripts.`;
+      document.getElementById('portLabel').textContent = model.portLabel;
+      document.getElementById('defaultPort').value = model.defaultPort;
+      document.getElementById('oltCardTitle').textContent = `02. ${model.name} MAC Table`;
+      document.getElementById('oltCardHint').textContent = model.hint;
+      document.getElementById('cliCardTitle').textContent = `04. ${model.name} Description Script`;
+      document.getElementById('cliSyntaxHint').textContent = model.syntax;
+      document.getElementById('cliFileHint').textContent = `macmapper-${model.id}.cli`;
+    }
+
+    function selectVendor(vendor, btn) {
+      activeVendor = vendor;
+      document.querySelectorAll('.ws-pill-group .ws-pill-btn[data-vendor]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activePlatform = VENDOR_MODELS[vendor][0].id;
+      applyPlatformMeta();
+      renderSubModels();
+      analyzeBackend();
+    }
+
+    function onManualInput() {
+      sessionStorage.removeItem(CLEARED_FLAG_KEY);
+      clearTimeout(analyzeTimer);
+      analyzeTimer = setTimeout(analyzeBackend, 250);
+    }
+
+    function handleFileSelect(ev, textAreaId, fileLabelId) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      sessionStorage.removeItem(CLEARED_FLAG_KEY);
+      document.getElementById(fileLabelId).textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = e => {
+        document.getElementById(textAreaId).value = e.target.result;
+        analyzeBackend();
+      };
+      reader.readAsText(file);
+    }
+
+    async function analyzeBackend() {
+      const mtVal = document.getElementById('mtText').value;
+      const oltVal = document.getElementById('oltText').value;
+
+      if (!mtVal.trim() && !oltVal.trim()) {
+        backendSummary = { mikrotik_count: 0, onu_count: 0, matched_count: 0, zero_pppoe_count: 0, loop_count: 0 };
+        viewRows = [];
+        rebuildLocalView();
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append('platform', activePlatform);
+      fd.append('default_port', document.getElementById('defaultPort').value);
+      fd.append('mikrotik_text', mtVal);
+      fd.append('olt_text', oltVal);
+      fd.append('include_header', document.getElementById('optEnableCfg').checked ? 'true' : 'false');
+      fd.append('include_save', document.getElementById('optSave').checked ? 'true' : 'false');
+
+      const mf = document.getElementById('mtFile').files[0];
+      const of = document.getElementById('oltFile').files[0];
+      if (mf) fd.append('mikrotik_file', mf);
+      if (of) fd.append('olt_file', of);
+
+      try {
+        const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+        const data = await res.json();
+        backendSummary = {
+          mikrotik_count: data.mikrotik_count || 0,
+          onu_count: data.onu_count || 0,
+          matched_count: data.matched_count || 0,
+          zero_pppoe_count: data.zero_pppoe_count || 0,
+          loop_count: data.loop_count || 0
+        };
+
+        const prevMap = new Map(viewRows.map(r => [r.onu_key, { customDesc: r.customDesc, checked: r.checked }]));
+        viewRows = (data.rows || []).map(r => {
+          const prev = prevMap.get(r.onu_key);
+          const isMulti = (r.users || []).length > 1;
+          let kind = 'zero';
+          if (r.duplicate_mac) kind = 'loop';
+          else if (isMulti) kind = 'multi';
+          else if ((r.users || []).length === 1) kind = 'matched';
+
+          return {
+            ...r,
+            kind,
+            baseDesc: r.description || '',
+            customDesc: prev ? prev.customDesc : null,
+            checked: prev ? prev.checked : Boolean(r.description)
+          };
+        });
+
+        rebuildLocalView();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function getRowDescription(r) {
+      const raw = r.customDesc !== null ? r.customDesc : r.baseDesc;
+      const prefix = document.getElementById('descPrefix').value.trim();
+      const quote = document.getElementById('optQuoteDesc').checked;
+      let val = (raw || '').trim();
+      if (!val) return '';
+      if (prefix && !val.startsWith(prefix + '_')) {
+        val = `${prefix}_${val}`;
+      }
+      return quote ? `"${val}"` : val;
+    }
+
+    function applyDonutValues(values) {
+      rawDonutValues = values;
+      if (!donut) return;
+      donut.data.datasets[0].data = rawDonutValues.map((v, i) => (hiddenDonutSeries.has(i) ? 0 : v));
+      donut.update();
+    }
+
+    function toggleDonutSeries(idx, btn) {
+      if (hiddenDonutSeries.has(idx)) {
+        hiddenDonutSeries.delete(idx);
+        btn.classList.remove('hidden-series');
+      } else {
+        hiddenDonutSeries.add(idx);
+        btn.classList.add('hidden-series');
+      }
+      applyDonutValues(rawDonutValues);
+    }
+
+    function rebuildLocalView() {
+      const totalEntries = viewRows.reduce((s, r) => s + (r.macs || []).length, 0);
+      const skippedUplinks = Math.max(0, (backendSummary.mikrotik_count || 0) - totalEntries);
+
+      document.getElementById('mtStats').textContent = backendSummary.mikrotik_count
+        ? `${backendSummary.mikrotik_count} active users · ${backendSummary.mikrotik_count} unique MACs · RouterOS /ppp active print`
+        : '0 active users · 0 unique MACs · No data';
+
+      document.getElementById('oltStats').textContent = totalEntries
+        ? `${totalEntries} PON MAC entries · ${viewRows.length} ONUs · ${skippedUplinks} uplinks skipped`
+        : '0 PON MAC entries · 0 ONUs · 0 uplinks skipped';
+
+      const total = viewRows.length;
+      const matched = viewRows.filter(r => (r.users || []).length > 0).length;
+      const multi = viewRows.filter(r => (r.users || []).length > 1).length;
+      const zero = viewRows.filter(r => r.zero_pppoe).length;
+      const loop = viewRows.filter(r => r.duplicate_mac).length;
+      const ready = viewRows.filter(r => r.checked && getRowDescription(r) !== '').length;
+      const pct = total ? Math.round((matched / total) * 100) : 0;
+
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiUplinkSub').textContent = `${skippedUplinks} uplinks filtered`;
+      document.getElementById('kpiMatched').innerHTML = `${matched} <span style="font-size:14px; font-weight:600;">(${pct}%)</span>`;
+      document.getElementById('kpiMultiSub').textContent = `${multi} Multi-MAC bridged`;
+      document.getElementById('kpiZero').textContent = zero + loop;
+      document.getElementById('kpiReady').textContent = ready;
+      document.getElementById('mappingSub').textContent = `${total} ONUs analyzed · ${matched} matched · ${zero} with 0 PPPoE · ${loop} loop/dup MAC`;
+
+      const zeroBanner = document.getElementById('zeroBanner');
+      if (zero > 0) {
+        zeroBanner.style.display = 'flex';
+        document.getElementById('zeroBannerText').innerHTML = `<strong>${zero}</strong> ONUs have 0 active PPPoE (inactive / unpaid candidate)`;
+      } else {
+        zeroBanner.style.display = 'none';
+      }
+
+      const tabs = document.querySelectorAll('#filterTabs .ws-pill-btn');
+      tabs.forEach(b => {
+        const f = b.dataset.f;
+        const count = f === 'all' ? total
+          : f === 'matched' ? viewRows.filter(r => r.kind === 'matched').length
+          : f === 'multi' ? multi
+          : f === 'zero' ? zero
+          : loop;
+        const label = f === 'all' ? 'All'
+          : f === 'matched' ? 'Matched'
+          : f === 'multi' ? 'Multi-MAC'
+          : f === 'zero' ? '0 PPPoE'
+          : 'Loop / Dup';
+        b.textContent = `${label} (${count})`;
+      });
+
+      applyDonutValues([viewRows.filter(r => r.kind === 'matched').length, multi, zero, loop]);
+      renderTable();
+      renderScript();
+    }
+
+    function setFilterTab(f, btn) {
+      filterTab = f;
+      document.querySelectorAll('#filterTabs .ws-pill-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      else {
+        const target = document.querySelector(`#filterTabs .ws-pill-btn[data-f="${f}"]`);
+        if (target) target.classList.add('active');
+      }
+      renderTable();
+    }
+
+    function renderTable() {
+      const q = document.getElementById('filterInput').value.trim().toLowerCase();
+      const tbody = document.getElementById('onuTableBody');
+      tbody.innerHTML = '';
+
+      const list = viewRows.filter(r => {
+        if (filterTab === 'matched' && r.kind !== 'matched') return false;
+        if (filterTab === 'multi' && r.kind !== 'multi') return false;
+        if (filterTab === 'zero' && !r.zero_pppoe) return false;
+        if (filterTab === 'loop' && !r.duplicate_mac) return false;
+        if (!q) return true;
+        const hay = `${r.interface} ${(r.macs || []).join(' ')} ${(r.users || []).join(' ')}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      for (const r of list) {
+        const idx = viewRows.indexOf(r);
+        const editVal = r.customDesc !== null ? r.customDesc : r.baseDesc;
+        let badge = '<span class="ws-badge-matched">Matched</span>';
+        if (r.duplicate_mac) badge = `<span class="ws-badge-loop">Loop/Dup</span>`;
+        else if (r.kind === 'multi') badge = `<span class="ws-badge-multi">Multi-MAC</span>`;
+        else if (r.zero_pppoe) badge = `<span class="ws-badge-zero">0 PPPoE</span>`;
+
+        const tr = document.createElement('tr');
+        if (r.duplicate_mac) tr.className = 'ws-row-loop';
+        else if (r.zero_pppoe) tr.className = 'ws-row-zero';
+
+        tr.innerHTML = `
+          <td><input type="checkbox" ${r.checked ? 'checked' : ''} onchange="toggleRowCheck(${idx}, this.checked)" /></td>
+          <td><strong>${r.interface}</strong></td>
+          <td>${(r.macs || []).map(m => `${m} <span style="color:#64748b; font-size:10px;">VLAN 100</span>`).join('<br>')}</td>
+          <td>${(r.users || []).join(', ') || '<span style="color:#b45309;">0 active PPPoE</span><br><span style="color:#94a3b8; font-size:10px;">Inactive / unpaid candidate</span>'}</td>
+          <td><input type="text" class="ws-desc-edit" value="${editVal}" placeholder="Optional manual desc..." oninput="updateRowDesc(${idx}, this.value)" /></td>
+          <td>${badge}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function toggleRowCheck(idx, checked) {
+      viewRows[idx].checked = checked;
+      rebuildLocalView();
+    }
+
+    function toggleAllRows(checked) {
+      viewRows.forEach(r => (r.checked = checked));
+      rebuildLocalView();
+    }
+
+    function updateRowDesc(idx, val) {
+      viewRows[idx].customDesc = val;
+      renderScript();
+    }
+
+    function buildSingleOnuCommand(r, desc) {
+      if (activePlatform === 'bdcom-epon' || activePlatform === 'bdcom-gpon') {
+        const pfx = activePlatform === 'bdcom-gpon' ? 'gpon' : 'ePON';
+        return `interface ${pfx} ${r.slot}/${r.port}:${r.onu_id}\ndescription ${desc}\nexit`;
+      }
+      if (activePlatform === 'vsol-epon' || activePlatform === 'vsol-gpon') {
+        const pon = activePlatform === 'vsol-gpon' ? 'gpon' : 'epon';
+        return `interface ${pon} ${r.slot}/${r.port}\nonu ${r.onu_id} description ${desc}\nexit`;
+      }
+      if (activePlatform === 'cdata-epon') {
+        return `interface epon ${r.slot}/${r.port}\nonu ${r.onu_id} info ${desc}\nexit`;
+      }
+      if (activePlatform === 'cdata-gpon') {
+        return `interface gpon ${r.frame}/${r.slot}\nont description ${r.port} ${r.onu_id} ${desc}\nexit`;
+      }
+      if (activePlatform === 'zte-olt') {
+        return `interface ${r.board_type}-onu_${r.frame}/${r.slot}/${r.port}:${r.onu_id}\ndescription ${desc}\nexit`;
+      }
+      return `interface ${r.board_type} ${r.frame}/${r.slot}\nont modify ${r.port} ${r.onu_id} desc ${desc}\nquit`;
+    }
+
+    function getBatchLines() {
+      const incHdr = document.getElementById('optEnableCfg').checked;
+      const incSave = document.getElementById('optSave').checked;
+      const active = viewRows.filter(r => r.checked && getRowDescription(r) !== '');
+      const lines = [];
+
+      if (!active.length) return lines;
+
+      if (activePlatform === 'bdcom-epon' || activePlatform === 'bdcom-gpon') {
+        if (incHdr) lines.push('enable', 'config');
+        const pfx = activePlatform === 'bdcom-gpon' ? 'gpon' : 'ePON';
+        for (const r of active) {
+          lines.push(`interface ${pfx} ${r.slot}/${r.port}:${r.onu_id}`, `description ${getRowDescription(r)}`, 'exit');
+        }
+        if (incHdr) lines.push('exit');
+        if (incSave) lines.push('write all');
+      } else if (activePlatform === 'vsol-epon' || activePlatform === 'vsol-gpon') {
+        if (incHdr) lines.push('enable', 'configure terminal');
+        const pon = activePlatform === 'vsol-gpon' ? 'gpon' : 'epon';
+        let cur = '';
+        for (const r of active) {
+          const pk = `${r.slot}/${r.port}`;
+          if (pk !== cur) {
+            if (cur) lines.push('exit');
+            lines.push(`interface ${pon} ${pk}`);
+            cur = pk;
+          }
+          lines.push(`onu ${r.onu_id} description ${getRowDescription(r)}`);
+        }
+        if (cur) lines.push('exit');
+        if (incHdr) lines.push('exit');
+        if (incSave) lines.push('write');
+      } else if (activePlatform === 'cdata-epon') {
+        if (incHdr) lines.push('enable', 'configure terminal');
+        let cur = '';
+        for (const r of active) {
+          const pk = `${r.slot}/${r.port}`;
+          if (pk !== cur) {
+            if (cur) lines.push('exit');
+            lines.push(`interface epon ${pk}`);
+            cur = pk;
+          }
+          lines.push(`onu ${r.onu_id} info ${getRowDescription(r)}`);
+        }
+        if (cur) lines.push('exit');
+        if (incHdr) lines.push('exit');
+        if (incSave) lines.push('write');
+      } else if (activePlatform === 'cdata-gpon') {
+        if (incHdr) lines.push('enable', 'configure terminal');
+        let cur = '';
+        for (const r of active) {
+          const bk = `${r.frame}/${r.slot}`;
+          if (bk !== cur) {
+            if (cur) lines.push('exit');
+            lines.push(`interface gpon ${bk}`);
+            cur = bk;
+          }
+          lines.push(`ont description ${r.port} ${r.onu_id} ${getRowDescription(r)}`);
+        }
+        if (cur) lines.push('exit');
+        if (incHdr) lines.push('exit');
+        if (incSave) lines.push('write');
+      } else if (activePlatform === 'zte-olt') {
+        if (incHdr) lines.push('configure terminal');
+        for (const r of active) {
+          lines.push(`interface ${r.board_type}-onu_${r.frame}/${r.slot}/${r.port}:${r.onu_id}`, `description ${getRowDescription(r)}`, 'exit');
+        }
+        if (incHdr) lines.push('exit');
+        if (incSave) lines.push('write');
+      } else {
+        if (incHdr) lines.push('enable', 'config');
+        let curBoard = '';
+        for (const r of active) {
+          const bk = `${r.board_type}:${r.frame}/${r.slot}`;
+          if (bk !== curBoard) {
+            if (curBoard) lines.push('quit');
+            lines.push(`interface ${r.board_type} ${r.frame}/${r.slot}`);
+            curBoard = bk;
+          }
+          lines.push(`ont modify ${r.port} ${r.onu_id} desc ${getRowDescription(r)}`);
+        }
+        if (curBoard) lines.push('quit');
+        if (incHdr) lines.push('quit');
+        if (incSave) lines.push('save');
+      }
+
+      return lines;
+    }
+
+    function renderScript() {
+      const active = viewRows.filter(r => r.checked && getRowDescription(r) !== '');
+      const lines = getBatchLines();
+
+      document.getElementById('cliMeta').textContent = `${active.length} ONU commands · ${lines.length} CLI lines ready to paste`;
+      document.getElementById('cliLineCountLabel').textContent = `${lines.length} lines`;
+
+      const container = document.getElementById('batchLinesContainer');
+      if (!lines.length) {
+        container.innerHTML = `<div style="color:#94a3b8;"># CLI command output will appear here</div>`;
+      } else {
+        container.innerHTML = lines.map((ln, i) =>
+          `<div class="ws-line-row"><span class="ws-line-no">${i + 1}</span><span>${ln}</span></div>`
+        ).join('');
+      }
+
+      perOnuCommandStore.length = 0;
+      const perOnuContainer = document.getElementById('perOnuView');
+      if (!active.length) {
+        perOnuContainer.innerHTML = `<div style="font-size:12px; color:#64748b; padding:12px;">No ONUs selected with description.</div>`;
+      } else {
+        perOnuContainer.innerHTML = active.map((r, i) => {
+          const desc = getRowDescription(r);
+          perOnuCommandStore[i] = buildSingleOnuCommand(r, desc);
+          return `
+            <div class="ws-per-onu-item">
+              <div>
+                <div class="ws-per-onu-title">${r.interface}</div>
+                <div class="ws-per-onu-desc">${desc}</div>
+              </div>
+              <button type="button" class="ws-btn-outline" onclick="copySingleOnu(${i}, this)">Copy</button>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function setCliViewMode(mode) {
+      cliViewMode = mode;
+      document.getElementById('tabBatch').classList.toggle('active', mode === 'batch');
+      document.getElementById('tabPerOnu').classList.toggle('active', mode === 'per-onu');
+      document.getElementById('batchScriptView').style.display = mode === 'batch' ? 'block' : 'none';
+      document.getElementById('perOnuView').style.display = mode === 'per-onu' ? 'flex' : 'none';
+    }
+
+    function copySingleOnu(index, btn) {
+      const cmd = perOnuCommandStore[index] || '';
+      copyToClipboardSafe(cmd).then(ok => {
+        flashButtonLabel(btn, ok ? 'Copied!' : 'Failed');
+      });
+    }
+
+    function copyBatchScript() {
+      const text = getBatchLines().join('\n');
+      const mainBtn = document.getElementById('copyMainBtn');
+      copyToClipboardSafe(text).then(ok => {
+        flashButtonLabel(mainBtn, ok ? 'Copied!' : 'Nothing to Copy');
+      });
+    }
+
+    function downloadScriptFile() {
+      const text = getBatchLines().join('\n') || '# CLI command output will appear here';
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `macmapper-${activePlatform}.cli`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCsv() {
+      const rowsCsv = ['ONU Interface,MACs,PPPoE Users,Description,Status'];
+      for (const r of viewRows) {
+        rowsCsv.push(`"${r.interface}","${(r.macs || []).join(' | ')}","${(r.users || []).join(' | ')}","${getRowDescription(r)}","${r.kind}"`);
+      }
+      const blob = new Blob([rowsCsv.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'onu-pppoe-mapping.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function loadSample() {
+      sessionStorage.removeItem(CLEARED_FLAG_KEY);
+      document.getElementById('mtFile').value = '';
+      document.getElementById('oltFile').value = '';
+      document.getElementById('mtText').value = SAMPLE_MT;
+      document.getElementById('oltText').value = SAMPLE_OLT;
+      document.getElementById('mtFileName').textContent = 'sample_mikrotik_active.txt';
+      document.getElementById('oltFileName').textContent = 'sample_huawei-ma5800-x7.txt';
+      analyzeBackend();
+    }
+
+    function clearAll() {
+      sessionStorage.setItem(CLEARED_FLAG_KEY, 'true');
+      document.getElementById('mtFile').value = '';
+      document.getElementById('oltFile').value = '';
+      document.getElementById('mtText').value = '';
+      document.getElementById('oltText').value = '';
+      document.getElementById('mtFileName').textContent = '';
+      document.getElementById('oltFileName').textContent = '';
+      backendSummary = { mikrotik_count: 0, onu_count: 0, matched_count: 0, zero_pppoe_count: 0, loop_count: 0 };
+      viewRows = [];
+      rebuildLocalView();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      donut = new Chart(document.getElementById('wsDonut'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Matched', 'Multi-MAC', '0 PPPoE', 'Loop / Dup'],
+          datasets: [{
+            data: [0, 0, 0, 1],
+            backgroundColor: ['#22d3ee', '#a78bfa', '#fbbf24', '#fb7185'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '70%',
+          plugins: { legend: { display: false } }
+        }
+      });
+
+      renderSubModels();
+      applyPlatformMeta();
+
+      if (sessionStorage.getItem(CLEARED_FLAG_KEY) !== 'true') {
+        loadSample();
+      } else {
+        rebuildLocalView();
+      }
+    });
+  </script>
+</body>
+</html>

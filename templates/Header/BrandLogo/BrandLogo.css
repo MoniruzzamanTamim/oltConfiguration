@@ -1,0 +1,45 @@
+.mm-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  user-select: none;
+}
+
+.mm-brand-icon-box {
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border: 1px solid #99f6e4;
+    border-radius: 9px;
+    background: #0D9488;
+    color: #ffffff;
+    transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.mm-brand-link:hover .mm-brand-icon-box {
+  background: #0D9488;
+  border-color: #0D9488;
+  transform: translateY(-1px);
+}
+
+.mm-brand-text {
+  color: #0f172a;
+}
+
+.mm-brand-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #0D9488;
+  color: #0D9488;
+  letter-spacing: 0.02em;
+}

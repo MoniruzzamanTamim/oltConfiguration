@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='olt-solution.png') }}" />
+  <title>MacMapper — CLI Reference</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='CliReference/CliReference.css') }}" />
+</head>
+<body class="cli-body">
+
+  {% include 'Header/Header.html' %}
+
+  <div class="cli-container cli-filter-bar">
+    <div class="cli-pills" id="platformPills">
+      <button type="button" class="cli-pill-btn active" onclick="filterPlatform('all', this)">All Platforms</button>
+      <button type="button" class="cli-pill-btn" onclick="filterPlatform('bdcom', this)">BDCOM</button>
+      <button type="button" class="cli-pill-btn" onclick="filterPlatform('huawei', this)">Huawei</button>
+      <button type="button" class="cli-pill-btn" onclick="filterPlatform('vsol', this)">VSOL</button>
+      <button type="button" class="cli-pill-btn" onclick="filterPlatform('cdata', this)">C-Data</button>
+      <button type="button" class="cli-pill-btn" onclick="filterPlatform('zte', this)">ZTE</button>
+      <button type="button" class="cli-pill-btn" onclick="filterPlatform('mikrotik', this)">MikroTik</button>
+    </div>
+
+    <input type="text" id="cliSearch" class="cli-search" placeholder="Search CLI (mac-address, write, ont...)" oninput="searchCli()" />
+  </div>
+
+  <div class="cli-container cli-main-grid">
+    <aside class="cli-sidebar">
+      <div class="cli-side-box">
+        <div class="cli-side-title">Supported Systems (9)</div>
+        <ul class="cli-side-list">
+          <li><a href="#bdcom-epon">BDCOM EPON OLT</a></li>
+          <li><a href="#bdcom-gpon">BDCOM GPON OLT</a></li>
+          <li><a href="#huawei-ma5800">Huawei MA5800-X7</a></li>
+          <li><a href="#huawei-ma5803t">Huawei MA5803T</a></li>
+          <li><a href="#vsol-olt">VSOL EPON / GPON OLT</a></li>
+          <li><a href="#cdata-epon">C-Data EPON (FD11xx / FD12xx)</a></li>
+          <li><a href="#cdata-gpon">C-Data GPON (FD16xx)</a></li>
+          <li><a href="#zte-olt">ZTE C300 / C320 OLT</a></li>
+          <li><a href="#mikrotik-ppp">MikroTik RouterOS (Active PPPoE)</a></li>
+        </ul>
+      </div>
+
+      <div class="cli-side-box">
+        <div class="cli-side-title">CLI Syntax Highlighting</div>
+        <div class="cli-legend-row"><span class="kw-read">show / display</span><span>Read / Export</span></div>
+        <div class="cli-legend-row"><span class="kw-cfg">interface / ont</span><span>Config Block</span></div>
+        <div class="cli-legend-row"><span class="kw-save">write / save</span><span>Commit Flash</span></div>
+        <div class="cli-legend-row"><span class="kw-cmt">! / # note</span><span>Comment</span></div>
+      </div>
+    </aside>
+
+    <main id="cliSections">
+      <h1 class="cli-page-title">OLT & MikroTik CLI Reference</h1>
+      <p class="cli-page-desc">
+        Exact terminal commands to gather MAC tables from BDCOM, Huawei, VSOL, C-Data, and ZTE OLTs, export active PPPoE sessions from MikroTik, and apply ONU descriptions safely.
+      </p>
+
+      <section id="bdcom-epon" class="cli-platform-block" data-platform="bdcom">
+        <div class="cli-series-tag">BDCOM · P3310 / P3608 / P3616 Series</div>
+        <h2 class="cli-platform-heading">BDCOM EPON OLT</h2>
+        <div class="cli-cmd-grid">
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>01. Collect MAC / User Table</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-read">show</span> mac address-table interface ePON 0/1
+<span class="kw-cmt">! Or for all ports:</span>
+<span class="kw-read">show</span> mac address-table dynamic</pre>
+          </div>
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>02. Description Command Format</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-cfg">config</span>
+<span class="kw-cfg">interface</span> ePON 0/1:1
+description rahim_home
+exit
+exit
+<span class="kw-save">write</span> all</pre>
+          </div>
+        </div>
+        <div class="cli-note">Uplink interfaces (gigaethernet, tgigaethernet, port-channel) are automatically ignored by MacMapper.</div>
+      </section>
+
+      <section id="bdcom-gpon" class="cli-platform-block" data-platform="bdcom">
+        <div class="cli-series-tag">BDCOM · GP3600 Series</div>
+        <h2 class="cli-platform-heading">BDCOM GPON OLT</h2>
+        <div class="cli-cmd-grid">
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>01. Collect MAC / User Table</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-read">show</span> mac address-table interface gpon 0/1
+<span class="kw-cmt">! Or for all PON ports:</span>
+<span class="kw-read">show</span> mac address-table dynamic</pre>
+          </div>
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>02. Description Command Format</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-cfg">config</span>
+<span class="kw-cfg">interface</span> gpon 0/1:1
+description rahim_home
+exit
+exit
+<span class="kw-save">write</span> all</pre>
+          </div>
+        </div>
+        <div class="cli-note">Supports both space-separated (gpon 0/1:1) and compact (gpon0/1:1) interface syntax.</div>
+      </section>
+
+      <section id="huawei-ma5800" class="cli-platform-block" data-platform="huawei">
+        <div class="cli-series-tag">Huawei · SmartAX MA5800 Series</div>
+        <h2 class="cli-platform-heading">Huawei MA5800-X7</h2>
+        <div class="cli-cmd-grid">
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>01. Collect MAC / User Table</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-read">display</span> mac-address port 0/1/0
+<span class="kw-cmt">! Or for full chassis / board:</span>
+<span class="kw-read">display</span> mac-address board 0/1
+<span class="kw-read">display</span> mac-address all</pre>
+          </div>
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>02. Description Command Format</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-cfg">config</span>
+<span class="kw-cfg">interface</span> gpon 0/1
+<span class="kw-cfg">ont</span> modify 0 1 desc rahim_home
+quit
+quit
+<span class="kw-save">save</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="huawei-ma5803t" class="cli-platform-block" data-platform="huawei">
+        <div class="cli-series-tag">Huawei · SmartAX MA5803T / MA5608T Compatible</div>
+        <h2 class="cli-platform-heading">Huawei MA5803T</h2>
+        <div class="cli-cmd-grid">
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>01. Collect MAC / User Table</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-read">display</span> mac-address port 0/1/0
+<span class="kw-cmt">! Or per ONT:</span>
+<span class="kw-read">display</span> mac-address ont 0/1/0 1</pre>
+          </div>
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>02. Description Command Format</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-cfg">config</span>
+<span class="kw-cfg">interface</span> gpon 0/1
+<span class="kw-cfg">ont</span> modify 0 1 desc rahim_home
+quit
+quit
+<span class="kw-save">save</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="vsol-olt" class="cli-platform-block" data-platform="vsol">
+        <div class="cli-series-tag">VSOL · V1600D / V1600G / V2800 Series</div>
+        <h2 class="cli-platform-heading">VSOL EPON / GPON OLT</h2>
+        <div class="cli-cmd-grid">
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>01. Collect MAC / User Table</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-read">show</span> mac address-table pon 0/1
+<span class="kw-cmt">! Or all learned MACs:</span>
+<span class="kw-read">show</span> mac address-table</pre>
+          </div>
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>02. Description Command Format</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-cfg">configure</span> terminal
+<span class="kw-cfg">interface</span> epon 0/1
+onu 1 description rahim_home
+exit
+exit
+<span class="kw-save">write</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="cdata-epon" class="cli-platform-block" data-platform="cdata">
+        <div class="cli-series-tag">CDATA · FD1104 / FD1208 / FD1216 Series</div>
+        <h2 class="cli-platform-heading">C-Data EPON (FD11xx / FD12xx)</h2>
+        <div class="cli-cmd-grid">
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>01. Collect MAC / User Table</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-read">show</span> mac-address port epon 0/0
+<span class="kw-cmt">! Or full table:</span>
+<span class="kw-read">show</span> mac-address all</pre>
+          </div>
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>02. Description Command Format</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-cfg">configure</span> terminal
+<span class="kw-cfg">interface</span> epon 0/0
+onu 1 info rahim_home
+exit
+exit
+<span class="kw-save">write</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="cdata-gpon" class="cli-platform-block" data-platform="cdata">
+        <div class="cli-series-tag">CDATA · FD1608 / FD1616 Series</div>
+        <h2 class="cli-platform-heading">C-Data GPON (FD16xx)</h2>
+        <div class="cli-cmd-grid">
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>01. Collect MAC / User Table</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-read">show</span> mac-address port gpon 0/0/1
+<span class="kw-cmt">! Or per ONT / all:</span>
+<span class="kw-read">show</span> mac-address all</pre>
+          </div>
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>02. Description Command Format</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code">enable
+<span class="kw-cfg">configure</span> terminal
+<span class="kw-cfg">interface</span> gpon 0/0
+<span class="kw-cfg">ont</span> description 1 1 rahim_home
+exit
+exit
+<span class="kw-save">write</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="zte-olt" class="cli-platform-block" data-platform="zte">
+        <div class="cli-series-tag">ZTE · GPON & EPON Multi-Service Chassis</div>
+        <h2 class="cli-platform-heading">ZTE C300 / C320 OLT</h2>
+        <div class="cli-cmd-grid">
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>01. Collect MAC / User Table</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code"><span class="kw-read">show</span> mac gpon olt gpon-olt_1/4/1
+<span class="kw-cmt">! Or per ONU:</span>
+<span class="kw-read">show</span> mac gpon onu gpon-onu_1/4/1:1</pre>
+          </div>
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>02. Description Command Format</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code"><span class="kw-cfg">configure</span> terminal
+<span class="kw-cfg">interface</span> gpon-onu_1/4/1:1
+description rahim_home
+exit
+exit
+<span class="kw-save">write</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="mikrotik-ppp" class="cli-platform-block" data-platform="mikrotik">
+        <div class="cli-series-tag">MIKROTIK · Winbox Export or Terminal Print</div>
+        <h2 class="cli-platform-heading">MikroTik RouterOS (Active PPPoE)</h2>
+        <div class="cli-cmd-grid">
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>01. Collect Active PPPoE Sessions</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code"><span class="kw-cmt"># Option A: Terminal tabular print</span>
+/ppp active print without-paging
+<span class="kw-cmt"># Option B: Terminal detail / terse</span>
+/ppp active print detail without-paging
+<span class="kw-cmt"># Option C: Winbox -> PPP -> Active Connections</span></pre>
+          </div>
+          <div class="cli-term-card">
+            <div class="cli-term-top">
+              <span>02. Matching Behavior</span>
+              <button type="button" class="cli-copy-btn" onclick="copyTerm(this)">Copy</button>
+            </div>
+            <pre class="cli-code"><span class="kw-cmt"># No router changes required — MikroTik is read-only.</span>
+<span class="kw-cmt"># MacMapper matches caller-id MAC against OLT ONUs.</span>
+<span class="kw-cmt"># Normalizes colon, dot, and hyphen MAC formats.</span></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let activePlatform = 'all';
+
+    function applyFilters() {
+      const q = document.getElementById('cliSearch').value.trim().toLowerCase();
+      document.querySelectorAll('#cliSections .cli-platform-block').forEach(sec => {
+        const platMatch = activePlatform === 'all' || sec.dataset.platform === activePlatform;
+        const textMatch = !q || sec.innerText.toLowerCase().includes(q);
+        sec.style.display = (platMatch && textMatch) ? 'block' : 'none';
+      });
+    }
+
+    function filterPlatform(platform, btn) {
+      activePlatform = platform;
+      document.querySelectorAll('#platformPills .cli-pill-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      applyFilters();
+    }
+
+    function searchCli() {
+      applyFilters();
+    }
+
+    function copyTerm(btn) {
+      const code = btn.closest('.cli-term-card').querySelector('.cli-code').innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        const oldText = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => (btn.textContent = oldText), 1200);
+      });
+    }
+  </script>
+</body>
+</html>

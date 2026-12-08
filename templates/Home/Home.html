@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='olt-solution.png') }}" />
+  <title>MacMapper — ONU MAC & PPPoE User Mapping</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='Home/Home.css') }}" />
+</head>
+<body class="home-body">
+
+  {% include 'Header/Header.html' %}
+
+  <main class="mm-container">
+    <!-- Hero -->
+    <section class="mm-hero">
+      <div class="mm-hero-grid">
+        <div>
+          <div class="mm-kicker">ISP & NOC OLT Automation · Built by <strong>Md. Moniruzzaman Tamim</strong></div>
+          <h1 class="mm-hero-title">Map every ONU MAC to its PPPoE subscriber in one pass.</h1>
+          <p class="mm-hero-desc">
+            Stop searching MikroTik routers one MAC at a time. Upload your active PPPoE session list and OLT PON MAC table to identify every subscriber, visualize PON port health, catch loops or 0-PPPoE ONUs, and generate paste-ready OLT scripts.
+          </p>
+          <div class="mm-hero-actions">
+            <a href="/workspace" class="mm-btn-primary">Open Mapping Workspace →</a>
+            <button type="button" class="mm-btn-outline" onclick="loadSampleIntoWorkspace()">▶ Try Live Sample</button>
+            <a href="/olt-setup" class="mm-btn-outline">Vendor OLT Setup</a>
+          </div>
+          <div class="mm-vendor-strip">
+            <span>BDCOM EPON/GPON</span>
+            <span>·</span>
+            <span>Huawei MA5800/MA5683T</span>
+            <span>·</span>
+            <span>VSOL EPON/GPON</span>
+            <span>·</span>
+            <span>C-Data</span>
+            <span>·</span>
+            <span>ZTE C300/C320</span>
+          </div>
+        </div>
+
+        <!-- Right Interactive Preview -->
+        <div class="mm-preview-card">
+          <div class="mm-preview-top">
+            <div class="mm-vendor-tabs" id="heroVendorTabs">
+              <button type="button" class="mm-vtab" data-v="BDCOM" onclick="setHeroVendor('BDCOM')">BDCOM</button>
+              <button type="button" class="mm-vtab active" data-v="Huawei" onclick="setHeroVendor('Huawei')">Huawei</button>
+              <button type="button" class="mm-vtab" data-v="VSOL" onclick="setHeroVendor('VSOL')">VSOL</button>
+              <button type="button" class="mm-vtab" data-v="C-Data" onclick="setHeroVendor('C-Data')">C-Data</button>
+              <button type="button" class="mm-vtab" data-v="ZTE" onclick="setHeroVendor('ZTE')">ZTE</button>
+            </div>
+            <div class="mm-stage-tabs">
+              <button type="button" class="mm-stab active" data-s="0" onclick="setHeroStage(0)">01. OLT Intake</button>
+              <button type="button" class="mm-stab" data-s="1" onclick="setHeroStage(1)">02. MAC Match</button>
+              <button type="button" class="mm-stab" data-s="2" onclick="setHeroStage(2)">03. Ready CLI</button>
+              <button type="button" class="mm-icon-btn" style="width:26px;height:26px;font-size:10px;" id="heroCycleBtn" onclick="toggleHeroCycle()">||</button>
+            </div>
+          </div>
+
+          <div class="mm-mini-legend">
+            <span><i class="mm-leg-dot" style="background:#148573;"></i>Matched PPPoE</span>
+            <span><i class="mm-leg-dot" style="background:#4361ee;"></i>Multi-MAC</span>
+            <span><i class="mm-leg-dot" style="background:#d97706;"></i>0-PPPoE</span>
+            <span><i class="mm-leg-dot" style="background:#e11d48;"></i>Loop Alert</span>
+          </div>
+
+          <div class="mm-hero-chart-wrap">
+            <canvas id="heroPonChart"></canvas>
+          </div>
+
+          <div class="mm-raw-line">
+            <span id="heroRawText">RAW: 100 gpon 0/1 7875 d899 dynamic 100 0/1/0 2</span>
+            <button type="button" class="mm-copy-mini" id="heroCopyBtn" onclick="copyHeroCli()">⎘ Copy CLI</button>
+          </div>
+
+          <div class="mm-cli-snippet" id="heroCliSnippet"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Strip -->
+    <section class="mm-kpi-strip" aria-label="Key Metrics">
+      <div class="mm-kpi-cell">
+        <div class="mm-kpi-num" style="color:#0f766e;">9</div>
+        <div class="mm-kpi-title">OLT Profiles Supported</div>
+        <div class="mm-kpi-sub">BDCOM · Huawei · VSOL · C-Data · ZTE</div>
+      </div>
+      <div class="mm-kpi-cell">
+        <div class="mm-kpi-num" style="color:#0d9488;">5</div>
+        <div class="mm-kpi-title">MAC Formats Normalized</div>
+        <div class="mm-kpi-sub">Colon · Dot · Hyphen-4 · Octet · Raw Hex</div>
+      </div>
+      <div class="mm-kpi-cell">
+        <div class="mm-kpi-num" style="color:#e11d48;">2</div>
+        <div class="mm-kpi-title">Rogue & Loop Audits</div>
+        <div class="mm-kpi-sub">Same-PON Loop/Spoof · 0-PPPoE Inactive</div>
+      </div>
+      <div class="mm-kpi-cell">
+        <div class="mm-kpi-num" style="color:#334155;">2</div>
+        <div class="mm-kpi-title">Deployment Runtimes</div>
+        <div class="mm-kpi-sub">Instant Browser SPA · Local Python Flask</div>
+      </div>
+    </section>
+
+    <!-- Visual PON Telemetry & MAC Analytics -->
+    <section id="analytics-section">
+      <div class="mm-sec-head">
+        <h2 class="mm-sec-title">Visual PON Telemetry & MAC Analytics</h2>
+        <p class="mm-sec-sub">Interactive Chart.js breakdown of subscriber matching, multi-MAC routers, anomaly flags, and hardware MAC notations.</p>
+      </div>
+
+      <div class="mm-analytics-grid">
+        <div class="mm-card">
+          <div class="mm-card-top">
+            <div>
+              <h3 class="mm-card-title">01. PON Port Discovery & Anomaly Distribution</h3>
+              <p class="mm-card-sub">Uplink trunks (tgigaethernet, xqei_eth trunk) excluded automatically before graphing.</p>
+            </div>
+            <div class="mm-toggle-group">
+              <button type="button" class="mm-toggle-btn active" id="btnGroupedBar" onclick="setDiscoveryMode('bar')">Grouped Bar</button>
+              <button type="button" class="mm-toggle-btn" id="btnAreaLine" onclick="setDiscoveryMode('line')">Area Line</button>
+            </div>
+          </div>
+
+          <div class="mm-mini-legend">
+            <span><i class="mm-leg-dot" style="background:#148573;"></i>Matched Subscribers</span>
+            <span><i class="mm-leg-dot" style="background:#4361ee;"></i>Multi-MAC ONUs</span>
+            <span><i class="mm-leg-dot" style="background:#d97706;"></i>0-PPPoE / Loop Flags</span>
+          </div>
+
+          <div class="mm-main-chart-wrap">
+            <canvas id="discoveryChart"></canvas>
+          </div>
+        </div>
+
+        <div class="mm-card">
+          <div class="mm-card-top">
+            <div>
+              <h3 class="mm-card-title">02. MAC Format Normalization</h3>
+              <p class="mm-card-sub">Click any slice or step dot to inspect canonical MAC conversion.</p>
+            </div>
+          </div>
+
+          <div class="mm-donut-layout">
+            <div class="mm-donut-wrap">
+              <canvas id="macFormatChart"></canvas>
+            </div>
+            <div class="mm-donut-list" id="macFormatLegend"></div>
+          </div>
+
+          <div class="mm-canonical-box">
+            <div class="mm-canonical-top">
+              <span>Canonical Preview</span>
+              <span id="macStepDots">● ○ ○ ○ ○</span>
+            </div>
+            <div class="mm-canonical-mac" id="canonicalMacVal">34:60:F9:AA:11:22</div>
+            <div class="mm-canonical-sub" id="canonicalMacSub">MikroTik Colon</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Extra Utility: Quick MAC Normalizer -->
+      <div class="mm-card mm-quick-tool">
+        <div>
+          <h3 class="mm-card-title">Quick MAC Format Tester</h3>
+          <p class="mm-card-sub">Paste any ONU or MikroTik MAC to check normalized colon & dot formats instantly.</p>
+        </div>
+        <div class="mm-quick-input-group">
+          <input type="text" id="quickMacInput" class="mm-quick-input" value="3460.f9aa.1122" placeholder="Enter MAC (e.g. 3460.f9aa.1122 or 34-60-F9-AA-11-22)" oninput="normalizeQuickMac()" />
+          <button type="button" class="mm-btn-outline" onclick="copyQuickMac()">Copy</button>
+          <span class="mm-quick-result" id="quickMacOutput">34:60:F9:AA:11:22</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Cards -->
+    <section class="mm-guide-grid">
+      <div class="mm-guide-card">
+        <div>
+          <h3>Vendor OLT Setup Playbooks</h3>
+          <p>Step-by-step provisioning commands for BDCOM, Huawei, VSOL, C-Data, and ZTE including VLANs, LACP trunks, DBA/line profiles, and optical DDM checks.</p>
+        </div>
+        <div>
+          <a href="/olt-setup" class="mm-btn-primary">Open Vendor OLT Setup →</a>
+        </div>
+      </div>
+
+      <div class="mm-guide-card">
+        <div>
+          <h3>CLI Command Reference</h3>
+          <p>Copy exact MAC table dump, optical power inspection, ONU reboot, and description persistence syntax across MikroTik RouterOS and five OLT vendors.</p>
+        </div>
+        <div>
+          <a href="/cli-reference" class="mm-btn-outline">Open CLI Command Guide →</a>
+        </div>
+      </div>
+
+      <div class="mm-guide-card">
+        <div>
+          <h3>Python Flask Offline Bundle</h3>
+          <p>Deploy the standalone Python Flask (<code>app.py</code>) implementation directly on an air-gapped NOC server or local Linux host.</p>
+        </div>
+        <div>
+          <a href="/python-flask" class="mm-btn-outline">Inspect Python Flask Bundle →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="mm-footer">
+    <div class="mm-container mm-footer-inner">
+      <span>MacMapper · Built by <strong>Md. Moniruzzaman Tamim</strong> (ISP & NOC Automation)</span>
+      <span><a href="https://github.com/MoniruzzamanTamim" target="_blank" rel="noopener noreferrer">github.com/MoniruzzamanTamim</a></span>
+    </div>
+  </footer>
+
+  <script>
+    const HERO_VENDORS = {
+      BDCOM: {
+        bars: [45, 56, 39, 54],
+        multi: [4, 5, 3, 4],
+        zero: [2, 1, 3, 2],
+        loop: [1, 0, 1, 0],
+        raw: "RAW: 100 3460.f9aa.1122 DYNAMIC ePON 0/1:1",
+        cli: [
+          { kw: "interface", val: " ePON 0/1:1" },
+          { kw: "description", val: " rahim_home" },
+          { kw: "exit", val: "" }
+        ]
+      },
+      Huawei: {
+        bars: [48, 56, 39, 54],
+        multi: [4, 5, 3, 4],
+        zero: [2, 1, 3, 2],
+        loop: [1, 0, 1, 0],
+        raw: "RAW: 100 gpon 0/1 7875 d899 dynamic 100 0/1/0 2",
+        cli: [
+          { kw: "interface", val: " gpon 0/1" },
+          { kw: "ont modify", val: " 0 2 desc dhaka_fiber_02" },
+          { kw: "quit", val: "" }
+        ]
+      },
+      VSOL: {
+        bars: [42, 50, 36, 48],
+        multi: [3, 4, 2, 3],
+        zero: [1, 2, 2, 1],
+        loop: [0, 1, 0, 1],
+        raw: "RAW: ONU-3 601c.d301.789d epon 0/1 online",
+        cli: [
+          { kw: "interface", val: " epon 0/1" },
+          { kw: "onu", val: " 3 description sub_epon_03" },
+          { kw: "exit", val: "" }
+        ]
+      },
+      "C-Data": {
+        bars: [44, 52, 38, 50],
+        multi: [4, 3, 3, 4],
+        zero: [1, 1, 2, 1],
+        loop: [1, 0, 0, 1],
+        raw: "RAW: 0/0/1 ONT 5 70b3.d544.5566 active",
+        cli: [
+          { kw: "interface", val: " gpon 0/0" },
+          { kw: "ont description", val: " 1 5 corp_link_05" },
+          { kw: "exit", val: "" }
+        ]
+      },
+      ZTE: {
+        bars: [47, 55, 41, 52],
+        multi: [5, 4, 4, 3],
+        zero: [2, 1, 1, 2],
+        loop: [0, 1, 1, 0],
+        raw: "RAW: gpon-onu_1/4/1:7 9ca2.f455.6677 working",
+        cli: [
+          { kw: "interface", val: " gpon-onu_1/4/1:7" },
+          { kw: "description", val: " mahmud_line2" },
+          { kw: "exit", val: "" }
+        ]
+      }
+    };
+
+    const MAC_FORMATS = [
+      { label: "MikroTik Colon", color: "#148573", raw: "34:60:F9:AA:11:22", note: "RouterOS /ppp active caller-id notation" },
+      { label: "BDCOM / ZTE Dot", color: "#4361ee", raw: "3460.f9aa.1122", note: "Cisco/BDCOM/ZTE 4-hex dot notation" },
+      { label: "Huawei / C-Data Hyphen-4", color: "#d97706", raw: "3460-F9AA-1122", note: "Grouped hyphen-4 hex notation" },
+      { label: "Hyphen Octet", color: "#0ea5e9", raw: "34-60-F9-AA-11-22", note: "Dash-separated byte octets" },
+      { label: "Canonical Hex Key", color: "#e11d48", raw: "3460f9aa1122", note: "12-char lowercase lookup key" }
+    ];
+
+    let heroVendor = "Huawei";
+    let heroStage = 0;
+    let heroCycleTimer = null;
+    let heroChart = null;
+    let discoveryChart = null;
+    let macChart = null;
+    let discoveryMode = "bar";
+    let activeMacIdx = 0;
+
+    function scaleStage(arr) {
+      if (heroStage === 1) return arr.map(v => Math.max(0, v + 2));
+      if (heroStage === 2) return arr.map(v => Math.max(0, v + 4));
+      return arr;
+    }
+
+    function renderHeroCli() {
+      const cfg = HERO_VENDORS[heroVendor];
+      document.getElementById("heroRawText").textContent = cfg.raw;
+      document.getElementById("heroCliSnippet").innerHTML = cfg.cli
+        .map(l => `<span class="kw">${l.kw}</span><span>${l.val}</span>`)
+        .join("\n");
+    }
+
+    function updateHeroChart() {
+      const cfg = HERO_VENDORS[heroVendor];
+      const labels = ["PON 0/1", "PON 0/2", "PON 0/3", "PON 0/4"];
+      const d1 = scaleStage(cfg.bars);
+      const d2 = cfg.multi;
+      const d3 = cfg.zero;
+      const d4 = cfg.loop;
+
+      if (!heroChart) {
+        const ctx = document.getElementById("heroPonChart").getContext("2d");
+        heroChart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [
+              { label: "Matched PPPoE", data: d1, backgroundColor: "#148573", borderRadius: 3, barThickness: 42 },
+              { label: "Multi-MAC", data: d2, backgroundColor: "#4361ee", borderRadius: 3, barThickness: 42 },
+              { label: "0-PPPoE", data: d3, backgroundColor: "#d97706", borderRadius: 3, barThickness: 42 },
+              { label: "Loop Alert", data: d4, backgroundColor: "#e11d48", borderRadius: 3, barThickness: 42 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { font: { size: 10 }, color: "#64748b" } },
+              y: { stacked: true, min: 0, max: 60, border: { display: false }, grid: { color: "#e2e8f0" }, ticks: { stepSize: 20, font: { size: 10 }, color: "#64748b" } }
+            }
+          }
+        });
+      } else {
+        heroChart.data.datasets[0].data = d1;
+        heroChart.data.datasets[1].data = d2;
+        heroChart.data.datasets[2].data = d3;
+        heroChart.data.datasets[3].data = d4;
+        heroChart.update();
+      }
+      renderHeroCli();
+    }
+
+    function setHeroVendor(v) {
+      heroVendor = v;
+      document.querySelectorAll("#heroVendorTabs .mm-vtab").forEach(b => b.classList.toggle("active", b.dataset.v === v));
+      updateHeroChart();
+    }
+
+    function setHeroStage(s) {
+      heroStage = s;
+      document.querySelectorAll(".mm-stab").forEach(b => b.classList.toggle("active", Number(b.dataset.s) === s));
+      updateHeroChart();
+    }
+
+    function toggleHeroCycle() {
+      const btn = document.getElementById("heroCycleBtn");
+      const list = Object.keys(HERO_VENDORS);
+      if (heroCycleTimer) {
+        clearInterval(heroCycleTimer);
+        heroCycleTimer = null;
+        btn.textContent = "||";
+      } else {
+        btn.textContent = "▶";
+        let idx = list.indexOf(heroVendor);
+        heroCycleTimer = setInterval(() => {
+          idx = (idx + 1) % list.length;
+          setHeroVendor(list[idx]);
+        }, 1800);
+      }
+    }
+
+    function copyHeroCli() {
+      const cfg = HERO_VENDORS[heroVendor];
+      const text = cfg.cli.map(l => `${l.kw}${l.val}`).join("\n");
+      navigator.clipboard?.writeText(text).catch(() => {});
+      const btn = document.getElementById("heroCopyBtn");
+      btn.textContent = "✓ Copied!";
+      setTimeout(() => { btn.innerHTML = "⎘ Copy CLI"; }, 1200);
+    }
+
+    function buildDiscoveryChart() {
+      const ctx = document.getElementById("discoveryChart").getContext("2d");
+      if (discoveryChart) discoveryChart.destroy();
+      const labels = ["PON 0/1", "PON 0/2", "PON 0/3", "PON 0/4", "PON 0/5", "PON 0/6"];
+      const matched = [47, 53, 41, 58, 60, 50];
+      const multi = [5, 7, 4, 6, 8, 5];
+      const flags = [2, 3, 5, 1, 2, 3];
+
+      const isLine = discoveryMode === "line";
+      discoveryChart = new Chart(ctx, {
+        type: isLine ? "line" : "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Matched Subscribers",
+              data: matched,
+              backgroundColor: isLine ? "rgba(20, 133, 115, 0.14)" : "#148573",
+              borderColor: "#148573",
+              fill: isLine,
+              tension: 0.35,
+              borderRadius: isLine ? 0 : 3
+            },
+            {
+              label: "Multi-MAC ONUs",
+              data: multi,
+              backgroundColor: isLine ? "rgba(67, 97, 238, 0.12)" : "#4361ee",
+              borderColor: "#4361ee",
+              fill: isLine,
+              tension: 0.35,
+              borderRadius: isLine ? 0 : 3
+            },
+            {
+              label: "0-PPPoE / Loop Flags",
+              data: flags,
+              backgroundColor: isLine ? "rgba(217, 119, 6, 0.12)" : "#d97706",
+              borderColor: "#d97706",
+              fill: isLine,
+              tension: 0.35,
+              borderRadius: isLine ? 0 : 3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: "#64748b", font: { size: 11 } } },
+            y: { beginAtZero: true, max: 70, ticks: { stepSize: 10, color: "#64748b", font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function setDiscoveryMode(mode) {
+      discoveryMode = mode;
+      document.getElementById("btnGroupedBar").classList.toggle("active", mode === "bar");
+      document.getElementById("btnAreaLine").classList.toggle("active", mode === "line");
+      buildDiscoveryChart();
+    }
+
+    function selectMacFormat(idx) {
+      activeMacIdx = idx;
+      const item = MAC_FORMATS[idx];
+      document.getElementById("canonicalMacVal").textContent = "34:60:F9:AA:11:22";
+      document.getElementById("canonicalMacSub").textContent = `${item.label} (${item.raw}) — ${item.note}`;
+      document.getElementById("macStepDots").textContent = MAC_FORMATS.map((_, i) => (i === idx ? "●" : "○")).join(" ");
+      document.querySelectorAll(".mm-donut-item").forEach((el, i) => el.classList.toggle("active", i === idx));
+    }
+
+    function buildMacFormatChart() {
+      const legendEl = document.getElementById("macFormatLegend");
+      legendEl.innerHTML = MAC_FORMATS.map((m, i) => `
+        <div class="mm-donut-item ${i === activeMacIdx ? "active" : ""}" onclick="selectMacFormat(${i})">
+          <span class="mm-leg-dot" style="background:${m.color};"></span>
+          <span>${m.label}</span>
+        </div>
+      `).join("");
+
+      const ctx = document.getElementById("macFormatChart").getContext("2d");
+      if (macChart) macChart.destroy();
+      macChart = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: MAC_FORMATS.map(m => m.label),
+          datasets: [{
+            data: [35, 22, 18, 13, 12],
+            backgroundColor: MAC_FORMATS.map(m => m.color),
+            borderWidth: 2,
+            cutout: "66%"
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          onClick: (_, elements) => {
+            if (elements && elements.length) {
+              selectMacFormat(elements[0].index);
+            }
+          }
+        }
+      });
+      selectMacFormat(activeMacIdx);
+    }
+
+    function normalizeQuickMac() {
+      const raw = document.getElementById("quickMacInput").value || "";
+      const hex = raw.replace(/[^0-9a-fA-F]/g, "").toLowerCase();
+      const out = document.getElementById("quickMacOutput");
+      if (hex.length !== 12) {
+        out.textContent = "Invalid MAC (need 12 hex chars)";
+        return;
+      }
+      const colon = hex.toUpperCase().match(/.{2}/g).join(":");
+      const dot = `${hex.slice(0, 4)}.${hex.slice(4, 8)}.${hex.slice(8, 12)}`;
+      out.textContent = `${colon}  |  ${dot}`;
+    }
+
+    function copyQuickMac() {
+      const text = document.getElementById("quickMacOutput").textContent;
+      navigator.clipboard?.writeText(text).catch(() => {});
+    }
+
+    function loadSampleIntoWorkspace() {
+      sessionStorage.setItem("macmapper_sample_autoload", "1");
+      window.location.href = "/workspace";
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      updateHeroChart();
+      buildDiscoveryChart();
+      buildMacFormatChart();
+      normalizeQuickMac();
+    });
+  </script>
+</body>
+</html>

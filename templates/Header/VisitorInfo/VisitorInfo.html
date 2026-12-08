@@ -1,0 +1,80 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='Header/VisitorInfo.css') }}" />
+
+<div class="visitor-info-wrapper">
+  <button
+    type="button"
+    class="visitor-globe-btn"
+    data-visitor-toggle
+    aria-label="Open visitor information"
+    aria-expanded="false"
+    aria-controls="visitorInfoPopover"
+    title="Visitor information"
+  >
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M2 12h20" />
+      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+    </svg>
+  </button>
+
+  <section class="visitor-popover" id="visitorInfoPopover" data-visitor-popover role="dialog" aria-label="Visitor Network & Client Info" hidden>
+    <div class="visitor-popover-head">
+      <div>
+        <h2 class="visitor-popover-title">Visitor Network & Client Info</h2>
+        <p class="visitor-popover-sub">Live IP, ISP, browser, and device session details</p>
+      </div>
+      <div class="visitor-head-actions">
+        <button type="button" class="visitor-icon-btn" data-visitor-refresh title="Refresh network info" aria-label="Refresh network info">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+        </button>
+        <button type="button" class="visitor-icon-btn" data-visitor-close title="Close" aria-label="Close visitor info">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <p class="visitor-error" data-visitor-error role="status" hidden></p>
+
+    <div class="visitor-popover-body">
+      <div class="visitor-section">
+        <div class="visitor-section-top">
+          <span class="visitor-section-label">IP & ISP Details</span>
+          <button type="button" class="visitor-copy-link" data-visitor-copy-ip>Copy IP</button>
+        </div>
+        <div class="visitor-row"><span class="visitor-row-key">Public IP</span><span class="visitor-row-val mono-strong" data-info="publicIp">Not looked up</span></div>
+        <div class="visitor-row"><span class="visitor-row-key">ISP</span><span class="visitor-row-val" data-info="isp">—</span></div>
+        <div class="visitor-row"><span class="visitor-row-key">ASN / Org</span><span class="visitor-row-val" data-info="asnOrg">—</span></div>
+        <div class="visitor-row"><span class="visitor-row-key">Location</span><span class="visitor-row-val" data-info="location">—</span></div>
+        <div class="visitor-row"><span class="visitor-row-key">Timezone</span><span class="visitor-row-val" data-info="timezone">—</span></div>
+      </div>
+
+      <div class="visitor-section">
+        <div class="visitor-section-label">Browser Info</div>
+        <div class="visitor-row"><span class="visitor-row-key">Browser</span><span class="visitor-row-val" data-info="browser">—</span></div>
+        <div class="visitor-row"><span class="visitor-row-key">Language</span><span class="visitor-row-val" data-info="language">—</span></div>
+        <div class="visitor-row"><span class="visitor-row-key">Network</span><span class="visitor-row-val" data-info="network">—</span></div>
+      </div>
+
+      <div class="visitor-section">
+        <div class="visitor-section-label">Device Info</div>
+        <div class="visitor-row"><span class="visitor-row-key">Device Type</span><span class="visitor-row-val" data-info="deviceType">—</span></div>
+        <div class="visitor-row"><span class="visitor-row-key">OS / Arch</span><span class="visitor-row-val" data-info="osArch">—</span></div>
+        <div class="visitor-row"><span class="visitor-row-key">Screen</span><span class="visitor-row-val" data-info="screen">—</span></div>
+        <div class="visitor-row"><span class="visitor-row-key">Viewport</span><span class="visitor-row-val" data-info="viewport">—</span></div>
+        <div class="visitor-row"><span class="visitor-row-key">CPU / RAM</span><span class="visitor-row-val" data-info="cpuRam">—</span></div>
+      </div>
+    </div>
+
+    <div class="visitor-popover-foot">
+      <span class="visitor-source-note">IP lookup via ipwho.is (only when opened)</span>
+      <button type="button" class="visitor-copy-all-btn" data-visitor-copy-all>Copy All</button>
+    </div>
+  </section>
+</div>
+<script src="{{ url_for('static', filename='Header/VisitorInfo.js') }}"></script>

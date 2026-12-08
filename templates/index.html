@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='olt-solution.png') }}" />
+  <title>MacMapper — ONU MAC & PPPoE Mapper</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #ffffff; color: #0f172a; margin: 0; padding: 24px; }
+    .container { max-width: 1320px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 16px; margin-bottom: 24px; }
+    h1 { font-size: 20px; margin: 0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+    .panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+    textarea { width: 100%; height: 180px; font-family: ui-monospace, monospace; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; box-sizing: border-box; }
+    select, input, button { font-size: 13px; padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; }
+    button.primary { background: #0f766e; color: #fff; border-color: #0f766e; cursor: pointer; font-weight: 600; }
+    .filters { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .filters button { font-size: 12px; padding: 5px 10px; cursor: pointer; }
+    .filters button.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 12px; min-height: 240px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-family: ui-monospace, monospace; }
+    tr.row-loop { background: #fff1f2; }
+    tr.row-zero { background: #fffbeb; }
+    .alert-loop { color: #be123c; font-weight: 600; }
+    .alert-zero { color: #b45309; font-weight: 600; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>MacMapper (Python Flask)</h1>
+      <div>
+        <select id="platform">
+          <option value="bdcom-epon">BDCOM EPON</option>
+          <option value="bdcom-gpon">BDCOM GPON</option>
+          <option value="huawei-ma5800-x7">Huawei MA5800-X7</option>
+          <option value="huawei-ma5803t">Huawei MA5803T</option>
+          <option value="vsol-epon">VSOL EPON</option>
+          <option value="vsol-gpon">VSOL GPON</option>
+          <option value="cdata-epon">C-Data EPON</option>
+          <option value="cdata-gpon">C-Data GPON</option>
+          <option value="zte-olt">ZTE C300 / C320</option>
+        </select>
+        <input id="default_port" placeholder="Default port (e.g. 0/1 or 0/1/0)" />
+        <button class="primary" onclick="runAnalysis()">Analyze &amp; Generate Script</button>
+      </div>
+    </header>
+    <div class="grid">
+      <div class="panel">
+        <label>01. MikroTik Active PPPoE Users (Upload or Paste)</label>
+        <input type="file" id="mikrotik_file" style="margin-bottom:8px;" />
+        <textarea id="mikrotik_text" placeholder="Paste Winbox CSV, /ppp active print, or /ppp active print detail..."></textarea>
+      </div>
+      <div class="panel">
+        <label>02. OLT MAC Address Table (Upload or Paste)</label>
+        <input type="file" id="olt_file" style="margin-bottom:8px;" />
+        <textarea id="olt_text" placeholder="Paste BDCOM, Huawei, VSOL, C-Data, or ZTE MAC table..."></textarea>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <label>03. ONU to PPPoE User Mapping (<span id="summary">0 matched</span>)</label>
+        <div class="filters">
+          <button type="button" class="active" onclick="setFilter('all', this)">All</button>
+          <button type="button" onclick="setFilter('zero', this)">0 PPPoE (Inactive)</button>
+          <button type="button" onclick="setFilter('loop', this)">Loop / Dup MAC</button>
+        </div>
+        <table>
+          <thead><tr><th>ONU</th><th>MAC(s)</th><th>User(s)</th><th>Status / Alert</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <label>04. OLT CLI Description Script</label>
+        <pre id="script"></pre>
+      </div>
+    </div>
+  </div>
+  <script>
+    let allRows = [];
+    let currentFilter = "all";
+
+    function setFilter(mode, btn) {
+      currentFilter = mode;
+      document.querySelectorAll(".filters button").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      renderRows();
+    }
+
+    function renderRows() {
+      const tbody = document.getElementById("rows");
+      tbody.innerHTML = "";
+      const visible = allRows.filter(r => {
+        if (currentFilter === "zero") return r.zero_pppoe;
+        if (currentFilter === "loop") return r.duplicate_mac;
+        return true;
+      });
+      for (const r of visible) {
+        const tr = document.createElement("tr");
+        if (r.duplicate_mac) tr.className = "row-loop";
+        else if (r.zero_pppoe) tr.className = "row-zero";
+        const alertText = r.same_pon_loop
+          ? "<span class='alert-loop'>Loop/Spoof (" + r.loop_peers.join(", ") + ")</span>"
+          : (r.duplicate_mac
+            ? "<span class='alert-loop'>Dup MAC (" + r.loop_peers.join(", ") + ")</span>"
+            : (r.zero_pppoe ? "<span class='alert-zero'>0 PPPoE</span>" : r.status));
+        tr.innerHTML = "<td>" + r.interface + "</td><td>" + r.macs.join(", ") + "</td><td>" + (r.users.join(", ") || "0 active PPPoE") + "</td><td>" + alertText + "</td>";
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function runAnalysis() {
+      const fd = new FormData();
+      fd.append("platform", document.getElementById("platform").value);
+      fd.append("default_port", document.getElementById("default_port").value);
+      fd.append("mikrotik_text", document.getElementById("mikrotik_text").value);
+      fd.append("olt_text", document.getElementById("olt_text").value);
+      const mf = document.getElementById("mikrotik_file").files[0];
+      const of = document.getElementById("olt_file").files[0];
+      if (mf) fd.append("mikrotik_file", mf);
+      if (of) fd.append("olt_file", of);
+
+      const res = await fetch("/api/analyze", { method: "POST", body: fd });
+      const data = await res.json();
+      allRows = data.rows || [];
+      document.getElementById("summary").textContent =
+        data.matched_count + " / " + data.onu_count + " matched · " +
+        data.zero_pppoe_count + " zero-PPPoE · " + data.loop_count + " loop/dup";
+      document.getElementById("script").textContent = data.script || "# No matched ONUs";
+      renderRows();
+    }
+  </script>
+</body>
+</html>
